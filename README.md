@@ -92,6 +92,20 @@ This test opens an SDL window and uses a separate card and calibration under `lo
 
 The test forces USB trace mode and leaves physical output off. Startup calibration requests are counted separately from later commands. A startup sweep alone does not establish steering feedback. The test runs without a frame limit on presentation speed and is unsuitable for measuring sound or frame pacing.
 
+In a separate test build, the game polled the virtual Driving Force over USB. Simulated Start and Cross on that endpoint did not complete the menu route. With pad input through the menus and only USB input on the road, the transmission stayed in neutral. The trace contained nine blocked initialization commands and no subsequent force commands. Use the pad-based wheel path for driving. Physical force feedback remains unverified.
+
+## Frame pacing and sound
+
+Run the following command after preparing the disc. Use the same setup and tool directories as Prepare. Keep the game window active and close other games.
+
+~~~powershell
+.\scripts\Test-Route.ps1 -Disc $disc -MeasurePacing -WithSetup -RecordGameAudio -RenderScale 1 -VSync Off -WindowSize 1280x720
+~~~
+
+This plays the scripted route at the original speed limit in a new local QA profile. Omit `-WithSetup` for an empty translation cache. The test writes per-frame timings and a standard error log, including the actual GPU, stalls above 100 ms and the audio summary. `-RecordGameAudio` optionally writes the game's own stereo output, including silence, to a local WAV file. No microphone or system audio is recorded. Keep the recording private. A missing audio summary fails this check. Inspect reported stalls and listen for interruptions.
+
+Timing runs skip screenshots, visual checks and the second boot. Repeat the normal capture route separately for those checks. The uncapped virtual wheel test cannot measure normal frame pacing.
+
 ## Repeatable capture
 
 After Prepare, run `.\scripts\Test-Route.ps1 -Disc $disc` with the same setup and tool directories. The script starts at frame zero in a fresh profile and counts blocking EE compilations during play. It checks for a clean stop and capture files. By default the profile starts cold. Add `-WithSetup` to run setup in another fresh profile first. Check the setup log for warm-up coverage on your disc revision. Inspect the frames manually. The script sends guest buttons directly. A successful capture says nothing about physical pedals or force feedback.
@@ -128,6 +142,12 @@ When another setup owns the same build directory, the Windows setup script waits
 ### Local package check
 
 Setup began with an empty folder and downloaded its own tools. The packaged profile passed preparation, 200 frames of direct play, repair after a missing VU library and 200 frames of normal portable play without rewriting the completed cache marker. The check used Vulkan on Windows x64. No player memory card was created.
+
+### C1 battle at normal speed
+
+On Windows 11 build 26320 with a Core i7-12700 and Intel UHD 770 (101.7092), the standalone SLUS-20831 ran for 28,400 frames from a new test card with previously prepared EE and VU caches. Vulkan used Immediate presentation, a 1280×720 window and 1× rendering. This test used scripted guest buttons with no frame capture. Across frames 12,500–19,500 the average was 57.30 FPS, the 1% low was 43.59 FPS and the longest frame was 24.47 ms. There were no logged audio underruns, blocking EE compilations or interpreted VU calls in that interval. Music, engine and tire sounds were audible in sampled clips. A new process read the copied card without a page write. The garage showed day 2, 20,320 CP and one loss.
+
+Two earlier stalls remain open. The audio queue emptied at frame 29 and at frame 11,216 during loading. The stalls lasted 981 and 201 ms. A second boot with WebGPU timing diagnostics reproduced both at 425 and 242 ms. The first interval showed a delay finishing graphics commands, the second a delay acquiring the presentation surface. Both boots used the same prepared code caches. This result is specific to one machine and driver.
 
 ### Release checks still open
 
