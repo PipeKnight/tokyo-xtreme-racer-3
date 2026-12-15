@@ -21,7 +21,7 @@ The inspector reads SYSTEM.CNF, the boot executable, BUILD.TOC, BUILD.DAT and MO
 
 ## Options and limitations
 
-- Use `-ControllerLayout classic`, `racing-triggers` or `wheel`. The trigger layout maps RT and LT to pressure on Cross and Square. Face buttons remain available. Physical adaptive resistance is pending.
+- Use `-ControllerLayout classic`, `racing-triggers` or `wheel`. The trigger layout maps RT and LT to pressure on Cross and Square. Face buttons remain available. Physical adaptive resistance is pending. With the racing layout, use the default keyboard R key for the original R2 input, or switch to classic to use the controller trigger for headlight challenges.
 - F6 calibrates the wheel and pedals. Leave physical output disabled. For simulated PS2 USB feedback, set `$env:PS2_WHEEL_FFB = 'trace'` before launching with the wheel layout. This records requests without driving the motor.
 - `-WindowSize 3440x1440`, `-Fullscreen`, `-Widescreen` and `-RenderScale 1` through `4` are separate controls. Widescreen requests 16:9. Wider windows retain the picture aspect. Expanded horizontal FOV is pending.
 - The player directory defaults to `local/player`. Use a separate `-DataDirectory` for tests. The opening warm-up uses temporary state. Only the SLUS-20831 1.00 opening currently has a test route. Other revisions use live compilation.
@@ -48,9 +48,11 @@ Windows x64, NVIDIA RTX 4070, headless Vulkan, 1×. These checks cover the suppl
 
 - The standalone disc reached Quest, purchased an Isuzu Piazza XS Turbo and entered the inner C1 from Kandabashi. Throttle and braking moved the car and brought it to rest. A separate traffic run reached Shibakoen. A close vehicle obscured the chase view during one stop.
 - After returning to the garage, System → Save Game Data reported success on a new test card. A fresh process with a copy of that card and no snapshot selected Continue and restored the Isuzu, day 2 and 20,200 CP. This drive recorded zero battles.
-- The multilingual disc built a separate English runner and reached Quest and the manufacturer selection screen.
+- The multilingual disc built a separate English runner and reached Quest and the manufacturer selection screen. A separate 14,320-frame run with the Russian program on a new profile reached the localized course selection, Takebashi JCT at 58 mph, and a complete stop.
 - The first standalone Direct3D 12 run hit an NVIDIA driver fault at frame 641. The Vulkan retry completed 1,500 frames. A separate cold profile completed on Direct3D 12. Repeating setup reused the cache.
 - Pending game checks include rival challenges, saving a battle result, all three cities and visibility under heavy traffic.
+
+Setup and unattended captures now start up to two VU compiler jobs at normal priority. Raising the priority of a compiler wrapper after launch can leave its child processes at low priority. Interactive play keeps the backend defaults.
 
 ### Release checks still open
 
