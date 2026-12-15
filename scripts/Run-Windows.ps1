@@ -2,6 +2,7 @@
 param(
     [Parameter(Mandatory)][string]$Disc,
     [ValidateSet('Inspect', 'Prepare', 'Play')][string]$Mode = 'Play',
+    [ValidateSet('English', 'Russian')][string]$DiscLanguage = 'English',
     [string]$DataDirectory,
     [string]$SetupDirectory,
     [string]$BackendArchive,
@@ -11,6 +12,7 @@ param(
     [ValidateRange(1, 4)][int]$RenderScale,
     [ValidateSet('classic', 'racing-triggers', 'wheel')][string]$ControllerLayout,
     [ValidatePattern('^[0-9]{3,4}x[0-9]{3,4}$')][string]$WindowSize,
+    [long]$TestClock,
     [int[]]$CaptureFrame,
     [string[]]$Press,
     [switch]$Direct,
@@ -73,7 +75,9 @@ try {
         & (Join-Path $backend 'scripts/portable.ps1') -Dir $toolchain
     }
     $python = Join-Path $toolchain 'python/python.exe'
-    $identityJson = & $python -B -I (Join-Path $PSScriptRoot 'Inspect-Disc.py') $backend $discPath
+    $inspectArgs = @($backend, $discPath, '--language', $DiscLanguage)
+    if ($Mode -ne 'Inspect' -and !$Direct) { $inspectArgs += '--stage' }
+    $identityJson = & $python -B -I (Join-Path $PSScriptRoot 'Inspect-Disc.py') @inspectArgs
     if ($LASTEXITCODE) { throw 'Disc inspection failed.' }
     if ($Mode -eq 'Inspect') {
         Write-Output $identityJson
@@ -81,6 +85,8 @@ try {
     }
     $identity = $identityJson | ConvertFrom-Json
     $game = $identity.runner_slot
+    $program = if ($identity.selector) { Join-Path $backend "games/$game/core.elf" }
+    if ($program) { Write-Host "Using $($identity.program) from $($identity.selector)" }
     Write-Host "Tokyo Xtreme Racer 3 $($identity.serial) $($identity.version) ($($identity.video))"
 
     $env:MSYSTEM = 'MINGW64'
@@ -148,6 +154,7 @@ try {
     if (!$Direct) {
         $warmOptions = @('--disc', $discPath, '--runner', $runner, '--compiler', $compiler,
             '--cache', $runtime, '--serial', $identity.serial, '--version', $identity.version)
+        if ($program) { $warmOptions += '--program', $program }
         if ($Mode -eq 'Prepare') { $warmOptions += '--progress' }
         & $python -B -I (Join-Path $PSScriptRoot 'Warm-Stage.py') @warmOptions
         if ($LASTEXITCODE) { Write-Warning 'TXR3 warm-up did not finish. Live compilation remains available.' }
@@ -180,12 +187,14 @@ try {
     }
     if ($WindowSize) { $env:PS2_WINDOW_SIZE = $WindowSize }
     $runnerArgs = @('--disc', $discUnix, '--game-dir', $player, '--no-record')
+    if ($program) { $runnerArgs = @($program) + $runnerArgs }
     if (!$Headless) { $runnerArgs += '--window' }
     if ($Fullscreen) { $runnerArgs += '--fullscreen' }
     if ($Widescreen) { $runnerArgs += '--widescreen' }
     $runnerArgs += if ($identity.video -eq 'PAL') { '--pal' } else { '--ntsc' }
     if (!$NoSave) { $runnerArgs += '--memcard', (Join-Path $player ("txr3-" + $identity.serial.ToLowerInvariant() + '.ps2')) }
     if ($FrameLimit) { $runnerArgs += '--frames', $FrameLimit.ToString() }
+    if ($TestClock) { $runnerArgs += '--rtc', $TestClock.ToString() }
     if ($CaptureFrame) {
         $frames = [IO.Directory]::CreateDirectory((Join-Path $player 'frames')).FullName
         $runnerArgs += '--frames-dir', $frames, '--frame-every', '0'

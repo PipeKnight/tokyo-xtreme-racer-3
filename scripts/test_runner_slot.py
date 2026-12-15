@@ -43,5 +43,17 @@ class RunnerSlotTests(unittest.TestCase):
         self.assertEqual(disc.runner_slot(self.backend, self.identity, b"boot code B"), "txr3-slus-20831-0001")
 
 
+    def test_language_programs_do_not_share_loader_cache(self):
+        selected = dict(self.identity, selector=disc.LOADER)
+        first = disc.runner_slot(self.backend, selected, b"English")
+        game = self.backend / "games" / first
+        game.mkdir(parents=True)
+        (game / "core.elf").write_bytes(b"English")
+        self.assertEqual(disc.runner_slot(self.backend, selected, b"English"), first)
+        self.assertNotEqual(disc.runner_slot(self.backend, selected, b"Russian"), first)
+        self.save_boot_file(first, b"English")
+        self.assertNotEqual(disc.runner_slot(self.backend, self.identity, b"English"), first)
+
+
 if __name__ == "__main__":
     unittest.main()

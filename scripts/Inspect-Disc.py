@@ -12,6 +12,10 @@ from pathlib import Path
 ARCHIVES = ("BUILD.TOC", "BUILD.DAT", "MOV/MV1/SB01OP.PSS")
 
 
+LOADER = "PBPX_955.06"
+LANGUAGES = {"english": ("ENG.PSX", "BUILD.ENG"), "russian": ("RUS.PSX", "BUILD.DAT")}
+
+
 def read_file(image, entry, maximum):
     name, _, sector, length = entry
     if sector < 0 or not 0 < length <= maximum:
@@ -23,7 +27,7 @@ def read_file(image, entry, maximum):
     return data
 
 
-def inspect(image):
+def inspect(image, language="english"):
     files = {}
     for entry in image.files():
         name = entry[0].upper()
@@ -42,14 +46,25 @@ def inspect(image):
     boots = fields.get("BOOT2", [])
     boot = (re.fullmatch(r"cdrom0:[\\/]([A-Z]{4})_(\d{3})\.(\d{2})(?:;1)?", boots[0], re.I)
             if len(boots) == 1 else None)
-    if not boot:
-        raise ValueError("SYSTEM.CNF must name one PS2 boot executable in the DVD root.")
-    prefix, high, low = boot.groups()
-    prefix = prefix.upper()
-    serial = f"{prefix}-{high}{low}"
-    program = f"{prefix}_{high}.{low}"
+    custom = (len(boots) == 1 and
+              re.fullmatch(r"cdrom0:[\\/]" + re.escape(LOADER) + r"(?:;1)?", boots[0], re.I)
+              and any(name in files for name, _ in LANGUAGES.values()))
+    if custom:
+        program, resource = LANGUAGES[language]
+        required = (LOADER, resource)
+        prefix = ""
+    elif boot:
+        prefix, high, low = boot.groups()
+        prefix = prefix.upper()
+        serial = f"{prefix}-{high}{low}"
+        program = f"{prefix}_{high}.{low}"
+        required = ()
+        if language != "english":
+            raise ValueError("This disc has no recognized language selector.")
+    else:
+        raise ValueError("SYSTEM.CNF must name one supported root program.")
 
-    for name in (program, *ARCHIVES):
+    for name in (program, *ARCHIVES, *required):
         if name not in files:
             raise ValueError(f"The DVD is missing {name}.")
         _, _, sector, length = files[name]
@@ -64,8 +79,23 @@ def inspect(image):
     if len(elf) < 52 or elf[:7] != b"\x7fELF\x01\x01\x01" or struct.unpack_from("<HH", elf, 16) != (2, 8):
         raise ValueError(f"{program} is not a little-endian MIPS ELF executable.")
 
+    if custom:
+        stub = read_file(image, files[LOADER], 32 * 1024 * 1024)
+        if (len(stub) < 52 or stub[:7] != elf[:7] or stub[16:20] != elf[16:20]):
+            raise ValueError("Invalid language selector ELF.")
+        # The selector may report a different region and video mode from the game.
+        ids = set(re.findall(rb"B[AEI]((?:SL|SC)[A-Z]{2}-[0-9]{5})", elf))
+        # Some executables also contain the SDK's placeholder save folder.
+        ids.discard(b"SLPS-00000")
+        if len(ids) != 1 or resource.encode("ascii") not in elf:
+            raise ValueError("Cannot identify the selected program and its resources.")
+        serial = ids.pop().decode("ascii")
+        video = "PAL" if serial.startswith(("SLES-", "SCES-")) else "NTSC"
+
     return {
         "serial": serial,
+        "selector": LOADER if custom else None,
+        "language": language if custom else None,
         "program": program,
         "version": version,
         "video": video,
@@ -80,7 +110,10 @@ def runner_slot(backend, identity, elf):
         # Existing numeric slots and older cache directories can both be reused.
         if not re.fullmatch(r"[a-z0-9-]+", game.name):
             continue
-        cached = game / "disc" / identity["program"]
+        core = game / "core.elf"
+        if core.exists() != bool(identity.get("selector")):
+            continue
+        cached = core if identity.get("selector") else game / "disc" / identity["program"]
         if cached.is_file() and cached.stat().st_size == len(elf) and cached.read_bytes() == elf:
             return game.name
 
@@ -94,6 +127,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("backend", type=Path)
     parser.add_argument("iso", type=Path)
+    parser.add_argument("--language", type=str.lower, choices=LANGUAGES, default="english")
+    parser.add_argument("--stage", action="store_true")
     args = parser.parse_args()
     sys.path.insert(0, str(args.backend.resolve() / "scripts"))
     from disc import Image
@@ -102,8 +137,15 @@ def main():
         backend = args.backend.resolve()
         image = Image(args.iso)
         with image.file:
-            identity, elf = inspect(image)
+            identity, elf = inspect(image, args.language)
         identity["runner_slot"] = runner_slot(backend, identity, elf)
+        if args.stage and identity["selector"]:
+            # port.sh compiles core.elf when present. Never overwrite another revision.
+            path = backend / "games" / identity["runner_slot"] / "core.elf"
+            if not path.exists():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with path.open("xb") as target:
+                    target.write(elf)
         print(json.dumps(identity))
     except (OSError, ValueError, struct.error) as error:
         parser.exit(2, f"TXR3 disc inspection failed. {error}\n")

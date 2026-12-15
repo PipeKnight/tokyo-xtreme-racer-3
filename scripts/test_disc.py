@@ -19,7 +19,7 @@ class Image:
             self.add(archive, b"fixture")
 
     def add(self, name, data):
-        sector = len(self.entries) + 1
+        sector = getattr(self, "size", 0) // 2048 + 1
         self.entries[name] = (name, None, sector, len(data))
         self.file.seek(sector * 2048)
         self.file.write(data)
@@ -81,3 +81,48 @@ class Identification(unittest.TestCase):
         image.add("SYSTEM.CNF", b"BOOT2=cdrom0:/LOADER.00;1\n")
         with self.assertRaises(ValueError):
             disc.inspect(image)
+
+
+class LanguageSelector(unittest.TestCase):
+    def fixture(self):
+        image = Image("PBPX-95506")
+        image.add("SYSTEM.CNF", f"BOOT2=cdrom0:\\{disc.LOADER};1\nVMODE=PAL\n".encode())
+        def executable(data):
+            return b"\x7fELF\x01\x01\x01".ljust(16, b"\0") + struct.pack("<HH", 2, 8) + bytes(32) + data
+
+        image.add(disc.LOADER, executable(b"selector"))
+        for language, (program, archive) in disc.LANGUAGES.items():
+            image.add(archive, b"assets")
+            image.add(program, executable(b"BISLPS-00000 BASLUS-12345 " + archive.encode() + language.encode()))
+        return image
+
+    def test_selects_program_and_video_mode_from_game(self):
+        image = self.fixture()
+        english, a = disc.inspect(image)
+        russian, b = disc.inspect(image, "russian")
+        self.assertEqual(english["serial"], "SLUS-12345")
+        self.assertEqual(english["video"], "NTSC")
+        self.assertNotEqual(a, b)
+        self.assertNotEqual(english["program"], russian["program"])
+
+    def test_missing_resource(self):
+        image = self.fixture()
+        del image.entries[disc.LANGUAGES["russian"][1]]
+        with self.assertRaises(ValueError):
+            disc.inspect(image, "russian")
+
+    def test_wrong_game_program(self):
+        image = self.fixture()
+        image.add(disc.LANGUAGES["english"][0], b"x" * 100)
+        with self.assertRaises(ValueError):
+            disc.inspect(image)
+
+    def test_invalid_loader(self):
+        image = self.fixture()
+        image.add(disc.LOADER, b"invalid")
+        with self.assertRaises(ValueError):
+            disc.inspect(image)
+
+    def test_explicit_russian_on_plain_disc_fails(self):
+        with self.assertRaises(ValueError):
+            disc.inspect(Image("SLUS-12345"), "russian")

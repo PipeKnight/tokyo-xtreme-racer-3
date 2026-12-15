@@ -2,6 +2,10 @@
 
 Local development build. Prepare a native runner from your own PlayStation 2 disc with [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/157e1781de61c1b338986a8f6350024838c048f1). The launcher, patches and tests build on the R: Racing Evolution and WRC projects. Keep the game, generated code, cache, logs and memory cards in ignored local storage.
 
+## Disc variants
+
+PBPX_955.06 selects ENG.PSX with BUILD.ENG or RUS.PSX with BUILD.DAT. The selector reports PAL. The supplied language programs refer to SLUS-20831 saves. Their bytes differ from the standalone SLUS_208.31. Use `-DiscLanguage Russian` for both Prepare and Play to select the alternate program. English is the default. During Prepare the inspector stages only the requested game executable in the local build folder. Each program gets a separate cache. Use separate player directories when testing incompatible saves.
+
 ## First run
 
 Use 64-bit PowerShell on Windows. Supply an extracted DVD ISO and keep it available for subsequent launches. If you have a compatible portable toolchain, add `-ToolsDirectory 'C:\path\to\portable'` to each command. Otherwise setup provisions tools locally.
@@ -13,7 +17,7 @@ $disc = 'C:\Games\TXR3.iso'
 .\scripts\Run-Windows.ps1 -Disc $disc -Mode Play -Direct
 ~~~
 
-The inspector reads SYSTEM.CNF, the boot executable, BUILD.TOC, BUILD.DAT and the opening movie entry. It checks the MIPS ELF and compares the boot bytes when reusing local runners. The checksum in the setup script authenticates the backend download only. An alternate layout with a different opening movie path needs separate review.
+The inspector reads SYSTEM.CNF, the boot executable, BUILD.TOC, BUILD.DAT and MOV/MV1/SB01OP.PSS. It checks the MIPS ELF and compares the selected program bytes when reusing local runners. The checksum in the setup script authenticates the backend download only. An alternate layout with a different opening movie path needs separate review.
 
 ## Options and limitations
 
@@ -34,15 +38,22 @@ $native = 'C:\path\to\backend\build\native-txr3-slus-20831-0001'
 
 The control checks use SDL virtual devices, guest pad responses and a mock motor. The test pauses the guest, verifies that input is suppressed and closes the menu before measuring pressure. The default quick menu selects Resume with A, so the test uses X to verify suppression and B to exit.
 
-## Status on 15 December 2026
+## Repeatable capture
 
-- SLUS-20831 1.00 NTSC built on Windows. The first Direct3D 12 run on an RTX 4070 failed in the NVIDIA driver at frame 641. The Vulkan retry completed 1,500 frames. A separate cold profile completed on Direct3D 12. Preparing again reused the cache.
-- A headless Vulkan launch without a memory card reached the memory-card prompt. It loaded one translated EE window and eight vector programs from three libraries. The first run used a locally migrated Vulkan preference. The persistence logic is covered by a mocked driver failure test.
-- The other TXR3 image identifies PBPX_955.06 and PAL in its boot configuration. Its gameplay remains untested.
-- A 4,600-frame headless Vulkan run reached Quest, New Game and the opening movie. Reproduce the input with the following PowerShell command after preparation.
+After Prepare, run `.\scripts\Test-Route.ps1 -Disc $disc` with the same setup and tool directories. The script starts at frame zero in a fresh local profile and checks for a clean stop and capture files. Inspect the frames manually. The script sends guest buttons directly. A successful capture says nothing about physical pedals or force feedback.
 
-~~~powershell
-.\scripts\Run-Windows.ps1 -Disc $disc -Mode Play -Direct -ControllerLayout racing-triggers -Headless -NoSave -FrameLimit 4600 -CaptureFrame 2100,3800,4520 -Press '800:cross:12','1250:cross:12','1600:start:12','1950:cross:12','2200:start:12','2660:start:12','3120:start:12','3720:cross:12','4090:cross:12'
-~~~
+## Development checks on 15 December 2026
 
-- Open checks include a highway battle, input response under load, wheel calibration and feedback in traffic, all three cities, rival unlocks, audio, ultrawide output and save recovery after restart.
+Windows x64, NVIDIA RTX 4070, headless Vulkan, 1×. These checks cover the supplied disc variants only. Separate cold builds shared development tools and backend source on this PC. The disc inspector selected only the intended game across five local images.
+
+- The standalone disc reached Quest, purchased an Isuzu Piazza XS Turbo and entered the inner C1 from Kandabashi. Throttle and braking moved the car and brought it to rest. A separate traffic run reached Shibakoen. A close vehicle obscured the chase view during one stop.
+- After returning to the garage, System → Save Game Data reported success on a new test card. A fresh process with a copy of that card and no snapshot selected Continue and restored the Isuzu, day 2 and 20,200 CP. This drive recorded zero battles.
+- The multilingual disc built a separate English runner and reached Quest and the manufacturer selection screen.
+- The first standalone Direct3D 12 run hit an NVIDIA driver fault at frame 641. The Vulkan retry completed 1,500 frames. A separate cold profile completed on Direct3D 12. Repeating setup reused the cache.
+- Pending game checks include rival challenges, saving a battle result, all three cities and visibility under heavy traffic.
+
+### Release checks still open
+
+- The virtual checks passed 62 classic, 64 racing, 22 wheel, 42 feedback and 38 motor assertions. Test partial throttle, braking, calibration, unplugging and reconnecting in a race. Keep physical feedback off until game commands are verified.
+- Review audio, cold and warm frame times, display modes, 2× and ultrawide output on hardware. Check both graphics APIs and the integrated GPU.
+- Test independent setup and recovery, package a portable EXE and matching Easy Setup ZIP, verify provenance and updates, then validate the RecompLauncher profile. No public release has been verified.

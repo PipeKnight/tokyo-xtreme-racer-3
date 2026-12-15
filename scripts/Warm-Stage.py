@@ -158,6 +158,8 @@ def warm(args):
         command = [str(args.runner), "--disc", str(args.disc), "--game-dir", directory,
                    "--no-record", "--memcard", str(work / "temporary.ps2"),
                    "--ntsc", "--frames", str(limit)]
+        if getattr(args, "program", None):
+            command.insert(1, str(args.program))
         for press in ("480:start:10", "950:start:10"):
             command.extend(("--press", press))
         suffix = ".dll" if os.name == "nt" else ".so"
@@ -231,6 +233,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for path in ("disc", "runner", "compiler", "cache"):
         parser.add_argument("--" + path, required=True, type=lambda value: Path(value).resolve())
+    parser.add_argument("--program", type=Path)
     parser.add_argument("--serial", required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--progress", action="store_true")
