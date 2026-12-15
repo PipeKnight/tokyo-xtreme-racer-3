@@ -107,6 +107,12 @@ Setup and unattended captures now start up to two VU compiler jobs at normal pri
 
 A windowed 1280×720 Vulkan launch on the RTX 4070 reached the 200-frame limit with VSync On at 1× (FIFO) and Off at 2× (Immediate). The runner log confirmed the requested presentation mode. This short run does not measure race performance or audio sync.
 
+### Shared setup and short captures
+
+When another setup owns the same build directory, the Windows setup script waits up to five minutes for the exclusive file handle. It reports progress every 20 seconds. Let the other setup finish before retrying. Keep the lock file in place. The file may exist when no process owns it. Other file errors still stop setup immediately.
+
+`Test-Route.ps1` waits for queued VU jobs before the runner exits. Short captures previously interrupted the last compiler or linker processes, which could leave a code 1 message after the frame limit. The PowerShell runner enables this wait for headless frame captures and the existing setup warm-up. Exclude shutdown time from frame-time measurements.
+
 ### Local package check
 
 Setup began with an empty folder and downloaded its own tools. The packaged profile passed preparation, 200 frames of direct play, repair after a missing VU library and 200 frames of normal portable play without rewriting the completed cache marker. The check used Vulkan on Windows x64. No player memory card was created.
