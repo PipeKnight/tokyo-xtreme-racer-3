@@ -1,6 +1,8 @@
 # Tokyo Xtreme Racer 3 for Windows
 
-Local development build. Prepare a native runner from your own PlayStation 2 disc with [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/157e1781de61c1b338986a8f6350024838c048f1). The launcher, patches and tests build on the R: Racing Evolution and WRC projects. Keep the game, generated code, cache, logs and memory cards in ignored local storage.
+**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/download/v0.1.0/TXR3Recomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/download/v0.1.0/TXR3Recomp-v0.1.0-Windows-x64.zip) · [v0.1.0 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/tag/v0.1.0)
+
+Prepare a native runner from your own PlayStation 2 disc with [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/157e1781de61c1b338986a8f6350024838c048f1). The launcher, patches and tests build on the R: Racing Evolution and WRC projects. Keep the game, generated code, cache, logs and memory cards in ignored local storage.
 
 ## Disc variants
 
@@ -161,8 +163,18 @@ On Windows 11 build 26320 with a Core i7-12700 and Intel UHD 770 (101.7092), the
 
 Two earlier stalls remain open. The audio queue emptied at frame 29 and at frame 11,216 during loading. The stalls lasted 981 and 201 ms. A second boot with WebGPU timing diagnostics reproduced both at 425 and 242 ms. The first interval showed a delay finishing graphics commands, the second a delay acquiring the presentation surface. Both boots used the same prepared code caches. This result is specific to one machine and driver.
 
-### Release checks still open
+### Windows v0.1.0 verification
 
-- The virtual checks passed 62 classic, 72 racing, 22 wheel, 42 feedback and 38 motor assertions. Test partial throttle, braking, calibration, unplugging and reconnecting in a race. Keep physical feedback off until game commands are verified.
-- Review audio, cold and warm frame times, display modes, 2× and ultrawide output on hardware. Check both graphics APIs and the integrated GPU.
-- Repeat setup and recovery on the final release, verify provenance and updates, then test installation through RecompLauncher. No public release has been verified.
+The [GitHub Actions build](https://github.com/PipeKnight/tokyo-xtreme-racer-3/actions/runs/49550069675) produced the portable EXE and Easy Setup ZIP. Both files passed provenance verification against the source commit. The published file digests matched the build. The ZIP contains the identical executable and its launcher profile.
+
+On Windows 11 x64, a fresh player directory with spaces and brackets reused a dedicated test toolchain. The ZIP prepared the game and started a 200-frame test. After removal of one generated VU library, setup repaired the cache. The portable EXE then started without repeating the warm-up. A separate upgrade test restored day 2, one loss and 20,320 CP on C1 from a copy of an earlier test card. The original and copy retained the same checksum.
+
+The released executable used Vulkan in a test profile with the recovery preference present, Direct3D 12 with an explicit override and Vulkan again after the override was removed. The 3× and 4× checks covered 500 opening frames each. For racing, start at 1×. Ultrawide windows preserve the requested aspect ratio with side bars.
+
+### Changes since v0.1.0
+
+Source builds also honor `PS2_GPU_BACKEND` and the saved Vulkan preference during cache repair. An explicit choice takes priority for that run. If repair fails after a library goes missing, setup leaves the cache incomplete and retries on the next preparation. The original release files have not changed.
+
+### Checks still open
+
+Test the published listing in the RecompLauncher desktop client once available. Check sustained performance on other GPUs, additional career events and physical wheel calibration. Keep physical force feedback off until steering forces and motor stops are verified on hardware.
