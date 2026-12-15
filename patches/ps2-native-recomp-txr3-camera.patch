@@ -1,0 +1,38 @@
+--- a/runtime/src/gs/gs.cpp
++++ b/runtime/src/gs/gs.cpp
+@@ -827,6 +827,26 @@
+     }
+ }
+ 
++// A close rival can project cutout geometry across the chase camera.
++// Reject Z16S overflow in this pass for both signs of Q at the near plane.
++// Keep strip history intact by suppressing only the drawing kick.
++static bool txr3_camera_overflow(const State &s) {
++    static const bool enabled = [] {
++        const char *v = std::getenv("PS2_TXR3_CAMERA_GUARD");
++        return v && v[0] == '1' && !v[1];
++    }();
++    if (!enabled) return false;
++    const auto attr = (s.prmodecont & 1u) ? s.prim : s.prmode;
++    if ((attr & 0x130u) != 0x30u) return false; // textured, fogged, perspective STQ
++    const Context &c = s.ctx[(attr >> 9) & 1u];
++    if (((c.tex0 >> 20) & 63u) != PSMT4 || ((c.tex0 >> 26) & 255u) != 0x67u ||
++        ((c.zbuf >> 24) & 15u) != 10u || (c.zbuf & (1ull << 32)) ||
++        (c.test & 0x70fffu) != 0x5040du) return false;
++    for (int i = 0; i < 3; ++i)
++        if (s.queue[i].z > 0xffffu) return true;
++    return false;
++}
++
+ [[gnu::always_inline]] static inline void vertex(std::uint32_t x, std::uint32_t y, std::uint32_t z, std::uint8_t f, bool draw) {
+     State &s = g_state;
+     if (s.count >= 3) s.count = 2;
+@@ -845,7 +865,7 @@
+     std::memcpy(&v.t, &tbits, 4);
+     v.u = static_cast<std::uint32_t>(s.uv) & 0x3FFFu;
+     v.v = static_cast<std::uint32_t>(s.uv >> 16) & 0x3FFFu;
+-    kick(draw);
++    kick(draw && !(s.count == 3 && (s.prim & 7u) == 4 && txr3_camera_overflow(s)));
+ }
+ 
+ // PS2_TRACE_GSSEQ=<n>: the register writes from the n-th on. Read on first use, so switches.txt can set it.

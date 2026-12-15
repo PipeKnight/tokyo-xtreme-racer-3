@@ -10,6 +10,7 @@ param(
     [ValidateRange(1, 16)][int]$Jobs = 8,
     [ValidateRange(0, 100000)][int]$FrameLimit = 0,
     [ValidateRange(1, 4)][int]$RenderScale,
+    [ValidateSet('Auto','On','Off')][string]$VSync = 'Auto',
     [ValidateSet('classic', 'racing-triggers', 'wheel')][string]$ControllerLayout,
     [ValidatePattern('^[0-9]{3,4}x[0-9]{3,4}$')][string]$WindowSize,
     [long]$TestClock,
@@ -27,7 +28,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $local = Join-Path $root 'local'
 $setup = if ($SetupDirectory) { [IO.Path]::GetFullPath($SetupDirectory) } else { Join-Path $local 'setup' }
 $backendRevision = '157e1781de61c1b338986a8f6350024838c048f1'
-$runnerRevision = 'txr3-1'
+$runnerRevision = 'txr3-4'
 $backend = Join-Path $setup "ps2-native-recomp-$backendRevision"
 $toolchain = if ($ToolsDirectory) { (Resolve-Path -LiteralPath $ToolsDirectory).Path } else { Join-Path $setup 'portable' }
 $archive = if ($BackendArchive) { (Resolve-Path -LiteralPath $BackendArchive).Path } else {
@@ -94,13 +95,16 @@ try {
     & $environment -Quiet -Keep 'MSYSTEM', 'PS2_JOBS', 'PS2_GS', 'PS2_GPU_BACKEND', 'PS2_EE_LIVE_BG', 'PS2_LANGUAGE',
         'PS2_SCALE', 'PS2_INTERP_RANGE', 'PS2_TILE_THREAD', 'PS2_GPU_SUBMIT_THREAD', 'PS2_GPU_LOW_POWER', 'PS2_PAD_PROFILE',
         'PS2_WHEEL_FFB', 'PS2_WHEEL_FFB_INVERT', 'PS2_VU_LIVE_PRIORITY', 'PS2_VU_LIVE_JOBS',
-        'PS2_GS_NATIVE32', 'PS2_GS_NATIVE_TRIANGLES', 'PS2_GS_DECODE_SPRITE', 'PS2_GS_TILE_BOUNDS'
+        'PS2_TXR3_CAMERA_GUARD', 'PS2_GS_NATIVE32', 'PS2_GS_NATIVE_TRIANGLES', 'PS2_GS_DECODE_SPRITE', 'PS2_GS_TILE_BOUNDS'
     $env:GIT_CEILING_DIRECTORIES = $setup
     $git = Join-Path $toolchain 'mingit/cmd/git.exe'
     foreach ($patchName in 'ps2-native-recomp-v0.0.5-windows-setup.patch',
         'ps2-native-recomp-vu1-setup-drain.patch', 'ps2-native-recomp-pad-pressure.patch',
         'ps2-native-recomp-racing-triggers.patch', 'ps2-native-recomp-wheel.patch',
-        'ps2-native-recomp-wheel2-feedback.patch', 'ps2-native-recomp-pad-menu-test.patch') {
+        'ps2-native-recomp-wheel2-feedback.patch', 'ps2-native-recomp-pad-menu-test.patch',
+        'ps2-native-recomp-pad-shoulders.patch',
+        'ps2-native-recomp-virtual-trigger-range.patch',
+        'ps2-native-recomp-txr3-camera.patch') {
         if ($Direct) { break }
         $patch = Join-Path $root "patches/$patchName"
         try {
@@ -136,6 +140,16 @@ try {
         !(Test-Path -LiteralPath $runner -PathType Leaf) -or
         !(Test-Path -LiteralPath (Join-Path $runnerDirectory 'SDL2.dll') -PathType Leaf)) {
         if ($Direct) { throw 'Run Prepare before launching this disc.' }
+        # The setup lock is released for gameplay. A previous version may still be running.
+        if (Test-Path -LiteralPath $runner -PathType Leaf) {
+            $active = Get-Process -Name ps2run -ErrorAction SilentlyContinue |
+                Where-Object { $_.Path -eq $runner } | Select-Object -First 1
+            if ($active) {
+                throw "Close this game's running window (PID $($active.Id)) and retry setup to update it."
+            }
+        }
+        # A failed linker must never leave the old readiness marker on a partial build.
+        if (Test-Path -LiteralPath $ready -PathType Leaf) { [IO.File]::Delete($ready) }
         Push-Location -LiteralPath $backend
         try {
             & (Join-Path $toolchain 'mingit/usr/bin/bash.exe') scripts/port.sh $game $discUnix --native-only --no-explore
@@ -183,8 +197,14 @@ try {
     }
     $env:PS2_EE_CXX = $compiler
     $env:PS2_EE_LIVE_REPEATED_INTERPRET = '1'
+    if ($null -eq $env:PS2_TXR3_CAMERA_GUARD) { $env:PS2_TXR3_CAMERA_GUARD = '1' }
     if (!$env:PS2_LANGUAGE) { $env:PS2_LANGUAGE = '1' }
     if ($RenderScale) { $env:PS2_SCALE = $RenderScale.ToString() }
+    # Presentation and guest speed are independent. Never disable audio pacing here.
+    if (!$Headless -and $VSync -ne 'Auto') {
+        $env:PS2_PRESENT_MODE = if ($VSync -eq 'On') { 'fifo' } else { 'immediate' }
+        Write-Host "Requested VSync $VSync. Check the runner log for the active presentation mode."
+    }
     if ($ControllerLayout) { $env:PS2_PAD_PROFILE = $ControllerLayout }
     if (!$Headless -and $RenderScale -ge 3) {
         if ($null -eq $env:PS2_TILE_THREAD) { $env:PS2_TILE_THREAD = '1' }

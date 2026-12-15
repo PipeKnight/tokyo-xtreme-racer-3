@@ -21,7 +21,8 @@ The inspector reads SYSTEM.CNF, the boot executable, BUILD.TOC, BUILD.DAT and MO
 
 ## Options and limitations
 
-- Use `-ControllerLayout classic`, `racing-triggers` or `wheel`. The trigger layout maps RT and LT to pressure on Cross and Square. Face buttons remain available. Physical adaptive resistance is pending. With the racing layout, use the default keyboard R key for the original R2 input, or switch to classic to use the controller trigger for headlight challenges.
+- For windowed or full-screen play, use `-VSync Auto` (default), `-VSync On` (FIFO) or `-VSync Off` (immediate if supported). Check `[gpu] presenting with` in the runner log for the actual mode. The game keeps its original PAL or NTSC speed limit in all three modes. Headless checks do not exercise VSync.
+- Use `-ControllerLayout classic`, `racing-triggers` or `wheel`. The trigger layout maps RT and LT to pressure on Cross and Square. Face buttons remain available. For the original R2 or L2 action, hold Back (View) and press RB or LB within 300 ms. Release both to return to the normal bumper controls. Tap Back alone for Select. Physical adaptive resistance is pending.
 - F6 calibrates the wheel and pedals. Leave physical output disabled. For simulated PS2 USB feedback, set `$env:PS2_WHEEL_FFB = 'trace'` before launching with the wheel layout. This records requests without driving the motor.
 - `-WindowSize 3440x1440`, `-Fullscreen`, `-Widescreen` and `-RenderScale 1` through `4` are separate controls. Widescreen requests 16:9. Wider windows retain the picture aspect. Expanded horizontal FOV is pending.
 - The player directory defaults to `local/player`. Use a separate `-DataDirectory` for tests. The opening warm-up uses temporary state. Only the SLUS-20831 1.00 opening currently has a test route. Other revisions use live compilation.
@@ -50,12 +51,23 @@ Windows x64, NVIDIA RTX 4070, headless Vulkan, 1×. These checks cover the suppl
 - After returning to the garage, System → Save Game Data reported success on a new test card. A fresh process with a copy of that card and no snapshot selected Continue and restored the Isuzu, day 2 and 20,200 CP. This drive recorded zero battles.
 - The multilingual disc built a separate English runner and reached Quest and the manufacturer selection screen. A separate 14,320-frame run with the Russian program on a new profile reached the localized course selection, Takebashi JCT at 58 mph, and a complete stop.
 - The first standalone Direct3D 12 run hit an NVIDIA driver fault at frame 641. The Vulkan retry completed 1,500 frames. A separate cold profile completed on Direct3D 12. Repeating setup reused the cache.
-- Pending game checks include rival challenges, saving a battle result, all three cities and visibility under heavy traffic.
+- Run `./scripts/Test-Route.ps1 -Disc $disc -Battle` on the standalone English disc to repeat the C1 test. It starts a new profile, formats only its disposable card and uses a copy for a fresh process. Add `-WithSetup` to include warm-up. Check the images manually. The script checks card I/O, capture presence and an unchanged copy.
+- In the first battle, flashing R2 challenged Rolling Guy No. 4. The loss earned 120 CP at frame 18300. Day 1 recorded one loss and one mile at 22195. Save succeeded at 27500. Continue restored the Isuzu on day 2 with 20,320 CP and the name Unlimited Beginner at 4510. Holding R2 in the garage after leaving the submenu showed one loss, zero wins and zero draws at 5930.
+- A separate virtual SDL controller run triggered the challenge with Back + RB, accelerated on RT and stopped on LT. The fixed guest event script bypasses SDL. Keep these tests separate.
+- Replayed the same C1 start with virtual RT values of 0, 8192, 16384 and 32767 from frame 12500 for 1000 frames. The guest received 0, 63, 127 and 255 on Cross. At frame 13490 the first two runs showed 0 mph, half travel showed 70 mph and full travel 71 mph. Full LT from frame 13550 sent 255 on Square and stopped the car by frame 13999. Check the narrow response range on a physical pad before deciding whether to offer a curve.
+- The full cold route on Vulkan at 1× completed 28,400 frames plus 6,200 in the new process. The only blocking EE translation occurred at frame zero (2.0 seconds). The copied card stayed byte-identical after loading.
+- Close traffic on C1 exposed a chase camera blackout. The rival's cutout pass projected vertices beyond its 16-bit depth range. The workaround rejects those triangles in this pass while preserving the strip. To compare the original behavior set `PS2_TXR3_CAMERA_GUARD=0` for one run.
+- Run `python scripts/Check-Camera.py "<profile>/frames"` on the standalone English battle captures. Without the fix, frames 15395, 15400 and 15410 failed. Replaying the same approach on Vulkan passed all 12 samples at 1× and 2×. An additional 80 consecutive frames at 1× passed. Check the rival, signs and road visually as well. A passing dark-pixel test alone cannot establish that the scene is correct.
+- Check traffic on more routes, wins, unlocks and all three cities before release.
 
 Setup and unattended captures now start up to two VU compiler jobs at normal priority. Raising the priority of a compiler wrapper after launch can leave its child processes at low priority. Interactive play keeps the backend defaults.
 
+### Presentation smoke test
+
+A windowed 1280×720 Vulkan launch on the RTX 4070 reached the 200-frame limit with VSync On at 1× (FIFO) and Off at 2× (Immediate). The runner log confirmed the requested presentation mode. This short run does not measure race performance or audio sync.
+
 ### Release checks still open
 
-- The virtual checks passed 62 classic, 64 racing, 22 wheel, 42 feedback and 38 motor assertions. Test partial throttle, braking, calibration, unplugging and reconnecting in a race. Keep physical feedback off until game commands are verified.
+- The virtual checks passed 62 classic, 72 racing, 22 wheel, 42 feedback and 38 motor assertions. Test partial throttle, braking, calibration, unplugging and reconnecting in a race. Keep physical feedback off until game commands are verified.
 - Review audio, cold and warm frame times, display modes, 2× and ultrawide output on hardware. Check both graphics APIs and the integrated GPU.
 - Test independent setup and recovery, package a portable EXE and matching Easy Setup ZIP, verify provenance and updates, then validate the RecompLauncher profile. No public release has been verified.
