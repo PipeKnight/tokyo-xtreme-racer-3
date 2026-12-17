@@ -41,7 +41,14 @@ class ReleaseTests(unittest.TestCase):
         for step in ("start", "prepare"):
             for name in ("{data}", "{data}/cache/setup", "{input:game}"):
                 self.assertIn(name, PROFILE[step]["args"])
-        self.assertEqual(set(PROFILE["inputs"][0]["check"]), {"iso9660"})
+
+    def test_disc_identity(self):
+        game = next(item for item in PROFILE["inputs"] if item["id"] == "game")
+        self.assertNotIn("dumps", game)
+        self.assertEqual(game["check"], {
+            "iso9660": "BUILD.TOC",
+            "ids": ["SLUS-20831", "SLPM-65308", "SLPM-74204", "SLAJ-25018", "PBPX-95506"],
+        })
 
     def test_incomplete_or_stale_setup(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -16,7 +16,8 @@
         }
       ],
       "check": {
-        "iso9660": "BUILD.TOC"
+        "iso9660": "BUILD.TOC",
+        "ids": ["SLUS-20831", "SLPM-65308", "SLPM-74204", "SLAJ-25018", "PBPX-95506"]
       }
     }
   ],
