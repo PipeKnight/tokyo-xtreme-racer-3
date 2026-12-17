@@ -17,7 +17,7 @@ spec.loader.exec_module(stage)
 
 class StageTests(unittest.TestCase):
     def setUp(self):
-        env = patch.dict(os.environ, {"PS2_GPU_BACKEND": ""})
+        env = patch.dict(os.environ, {"PS2_GPU_BACKEND": "", "PS2_TXR3_WARM_DRIVE": "0"})
         env.start()
         self.addCleanup(env.stop)
         directory = tempfile.TemporaryDirectory()
@@ -27,6 +27,7 @@ class StageTests(unittest.TestCase):
                                     compiler="cc", disc="disc", runner="runner", progress=True)
 
     def simulate(self, command, work, env, log, progress):
+        limit = command[command.index("--frames") + 1]
         self.assertEqual(env["PS2_THREADS"], "0")
         self.assertEqual(env["PS2_VU_LIVE_DRAIN"], "1")
         self.assertEqual(env["PS2_VU_LIVE_PRIORITY"], "normal")
@@ -35,7 +36,31 @@ class StageTests(unittest.TestCase):
             (work / kind).mkdir()
             (work / kind / ("12345678-unit" + (".dll" if os.name == "nt" else ".so"))).write_bytes(b"exe")
         (work / "ee/12345678-whole-unit.mark").touch()
-        log.write_text("[boot] Opening\nstopped after 1500 frames\n")
+        log.write_text(f"[boot] Opening\nstopped after {limit} frames\n")
+
+    def test_drive_is_opt_in_and_satisfies_normal_setup(self):
+        with patch.object(stage, "run_bounded", side_effect=self.simulate) as runner:
+            stage.warm(self.args)
+            first = runner.call_args.args[0]
+            self.assertIn("1500", first)
+            self.assertNotIn("--rtc", first)
+            with patch.dict(os.environ, {"PS2_TXR3_WARM_DRIVE": "1"}):
+                stage.warm(self.args)
+                second = runner.call_args.args[0]
+                self.assertIn("13100", second)
+                self.assertIn("12530:cross:1200", second)
+                self.assertNotIn("480:start:10", second)
+                stage.warm(self.args)
+            (self.root / ".easy-setup-txr3-opening-v1-1.00").unlink()
+            stage.warm(self.args)
+            self.assertEqual(runner.call_count, 2)
+
+    def test_unverified_selector_keeps_short_route(self):
+        self.args.program = self.root / "alternate.elf"
+        with patch.dict(os.environ, {"PS2_TXR3_WARM_DRIVE": "1"}), patch.object(
+                stage, "run_bounded", side_effect=self.simulate) as runner:
+            stage.warm(self.args)
+            self.assertIn("1500", runner.call_args.args[0])
 
     def test_interrupted_repair_invalidates_marker_and_preserves_card(self):
         card = self.root / "player.ps2"

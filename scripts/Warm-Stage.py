@@ -117,7 +117,9 @@ def warm(args):
         return
 
     cache = args.cache
-    marker = cache / f".easy-setup-txr3-opening-v1-{args.version}"
+    extended = os.environ.get("PS2_TXR3_WARM_DRIVE") == "1" and not getattr(args, "program", None)
+    drive_marker = cache / f".easy-setup-txr3-opening-v2-{args.version}"
+    marker = drive_marker if extended or drive_marker.exists() else cache / f".easy-setup-txr3-opening-v1-{args.version}"
     recovery = cache / ".prefer-vulkan"
     if marker.is_file():
         files = marker.read_text(encoding="ascii").splitlines()
@@ -133,6 +135,8 @@ def warm(args):
             return
         # Do not advertise a partially rebuilt cache if a repair is interrupted.
         retry_busy(lambda: marker.unlink(missing_ok=True))
+    if not extended:
+        marker = cache / f".easy-setup-txr3-opening-v1-{args.version}"
 
     if args.progress:
         print("progress 0.90 Preparing opening code caches", flush=True)
@@ -164,13 +168,26 @@ def warm(args):
         )
 
         # Navigate with an empty profile in a disposable guest. All game data comes from the DVD.
-        limit = 1500
+        # The opening alone only populates the title screen programs. Continue
+        # through a disposable profile into the first drive before draining VU1.
+        limit = 13100 if extended else 1500
         command = [str(args.runner), "--disc", str(args.disc), "--game-dir", directory,
                    "--no-record", "--memcard", str(work / "temporary.ps2"),
                    "--ntsc", "--frames", str(limit)]
+        if extended:
+            command.extend(("--rtc", "1700000000"))
         if getattr(args, "program", None):
             command.insert(1, str(args.program))
-        for press in ("480:start:10", "950:start:10"):
+        drive = (
+            "800:cross:12", "1250:cross:12", "1600:start:12", "1950:cross:12", "2200:start:12",
+            "2660:start:12", "3120:start:12", "3720:cross:12", "4090:cross:12", "4650:start:12",
+            "5200:start:12", "5580:cross:12", "6250:cross:12", "6730:cross:12", "7210:cross:12",
+            "7600:cross:12", "8000:cross:7", "8125:cross:7", "8250:cross:7", "8375:cross:7",
+            "8500:cross:7", "8625:cross:7", "8750:cross:7", "8875:cross:7", "9000:cross:7",
+            "9125:cross:7", "9250:cross:7", "9375:cross:7", "9500:cross:7", "10430:cross:12",
+            "10600:cross:12", "10800:cross:12", "11100:cross:12", "11400:cross:1000", "12530:cross:1200",
+        )
+        for press in drive if extended else ("480:start:10", "950:start:10"):
             command.extend(("--press", press))
         suffix = ".dll" if os.name == "nt" else ".so"
         driver_fault = False
