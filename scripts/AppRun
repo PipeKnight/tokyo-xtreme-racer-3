@@ -94,7 +94,11 @@ if [[ ! -x "$backend/scripts/port.sh" ]]; then
     unzip -q "$support/backend.zip" -d "$staging"
     # Apply the Windows patch sequence to a fresh tree before exposing it.
     while IFS= read -r patch; do
-        git -C "$staging/ps2-native-recomp-$revision" apply --no-index --whitespace=nowarn "$support/patches/$patch"
+        GIT_CEILING_DIRECTORIES="$staging" git -C "$staging/ps2-native-recomp-$revision" \
+            apply --no-index --whitespace=nowarn "$support/patches/$patch" || {
+            printf 'Could not apply %s\n' "$patch" >&2
+            exit 3
+        }
     done < "$support/BackendPatches.txt"
     mv -T -- "$staging/ps2-native-recomp-$revision" "$backend"
     rmdir -- "$staging"
