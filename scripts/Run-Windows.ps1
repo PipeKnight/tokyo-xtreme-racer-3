@@ -263,7 +263,8 @@ try {
         'ps2-native-recomp-z-zzz-vector-and-fields.patch',
         'ps2-native-recomp-z-zzzz-gamepad-buttons.patch',
         'ps2-native-recomp-z-zzzzzz-achievements.patch',
-        'ps2-native-recomp-z-zzzzzzz-mipmap-warmup.patch')
+        'ps2-native-recomp-z-zzzzzzz-mipmap-warmup.patch',
+        'ps2-native-recomp-z-zzzzzzzz-clear-motion.patch')
 
     # Later patches edit lines added by earlier ones. Check the stack in reverse
     # on private copies, leaving the installed sources intact even on failure.

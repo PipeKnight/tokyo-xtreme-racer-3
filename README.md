@@ -93,6 +93,8 @@ Use `--vsync auto` for the default, `--vsync on` to request synchronization or `
 
 The runner now writes a snapshot of the memory card in the background after 50 quiet frames. Normal exit waits for pending saves. Existing card files and backups keep their format. Set `PS2_CARD_TIMING=1` to log validation, backup and replacement times.
 
+If moving signs or cars leave double edges, press **F2** until **Clear motion** appears, or choose it under **F1 → Picture look**. This optional sharp filter uses only the current field on interlaced pictures. It can make thin horizontal details shimmer. Switch back to **Sharp + smooth edges** to blend fields again. The choice is saved as `look = clear_motion` in the active keys file. Internal scale and window size stay the same.
+
 Open **F1 → Reset picture filters** and confirm the reset to restore the default picture look and text filter. The picture look changes immediately. The text filter takes effect on restart. Launch overrides, resolution, fullscreen mode and controller bindings stay in place.
 
 If loud sounds crackle, try **F1 → Mix headroom**. Start with 3 dB and raise it to 6, 9 or 12 dB if needed. Higher values make the whole mix quieter so peaks have more room before clipping. The change takes effect on resume and is saved as `mix_headroom_db` in `keys.ini`. Choose 0 dB for original volume. This setting cannot restore distortion in the original recording or prevent stalls.
