@@ -6,23 +6,20 @@
 -    const double s_min = 1.0 / (deadline >= 0.0 && now >= deadline ? 5.0 : config_.max_ratio);
      if (last >= 0.0 && now - last > kHeld) return 1.0;  // the game is held (a window dragged, a message box): what is left plays out at the plain speed
      double s = 1.0;
-@@ -314,7 +313,16 @@
+@@ -314,7 +313,13 @@
      // producer is on time at 25 ms. Never wait beyond two PAL frames.
      const double overdue = std::clamp(gap + 0.002, 0.022, 0.040);
 -    if (last >= 0.0 && now - last > overdue && waiting_ms < config_.pace_ms) {
-+    // Once a late producer has stalled for 32 ms, draw on the existing
-+    // reserve even if the device has just taken a small block. No extra
-+    // latency at steady speed. Keep the pause cutoff and pitch unchanged.
-+    const bool late = last >= 0.0 && now - last >= 0.032;
-+    const bool stalled = late && now - last > overdue;
-+    // The automatic 8x reserve is only for a missed deadline or a scale
-+    // change. An explicit stretch limit always takes precedence.
++    // A producer can be waiting on a full queue. Only spend the extra
++    // reserve on a short interruption to otherwise healthy playback.
++    const bool overdue_push = last >= 0.0 && now - last > overdue && waiting_ms < config_.pace_ms;
++    const bool stalled = overdue_push && rate >= kHealthy && now - last >= 0.032;
 +    const bool normal = deadline >= 0.0 && now >= deadline && !stalled;
 +    const double s_min = 1.0 / (normal ? 5.0 : config_.max_ratio);
-+    if (stalled || (last >= 0.0 && now - last > overdue && waiting_ms < config_.pace_ms)) {
++    if (overdue_push) {
          const double usable = std::max(0.0, waiting_ms - kFloorMs);
 -        s = std::min(s, usable / 100.0);
-+        s = std::min(s, usable / (late ? 300.0 : 100.0));
++        s = std::min(s, usable / (stalled ? 300.0 : 100.0));
      }
      // Limit the historical reserve to two PAL frames. Retaining a single
 --- a/host/window.cpp
