@@ -1,0 +1,29 @@
+--- a/runtime/src/gs/gpu/gpu.cpp
++++ b/runtime/src/gs/gpu/gpu.cpp
+@@ -5559,2 +5559,26 @@
+     const bool fresh_batch = b.prims.empty();
++    // In a wide Genki view the clipped end of a textured strip can carry
++    // unrelated bits in RGBA. The next triangle repeats the same edge with
++    // coherent lighting. T may wrap at a vertical texture seam.
++    // Match X, Y, S and Q on both endpoints. Repair the copy still in this CPU batch only.
++    if (!fresh_batch && attr == 0x3c && wide::aspect(false) > wide::original &&
++        !g_live && rec[1] == 0 && (rec[12] >> 24) == 126 &&
++        (rec[13] >> 24) == 126 && (rec[14] >> 24) == 126) {
++        auto *prev = b.prims.data() + b.prims.size() - kPrimWords;
++        if (prev[0] == rec[0] && prev[1] == 0 && prev[12] == rec[13] &&
++            (prev[13] >> 24) == 126 && prev[14] != rec[14] &&
++            prev[4] == rec[6] && prev[5] == rec[7] &&
++            prev[8] == rec[8] && prev[9] == rec[9] &&
++            prev[15] == rec[18] && prev[17] == rec[20] &&
++            prev[21] == rec[21] && prev[23] == rec[23]) {
++            const auto peak = [](std::uint32_t c) {
++                return std::max({c & 255u, (c >> 8) & 255u, (c >> 16) & 255u});
++            };
++            if (peak(rec[12]) <= 40 && peak(rec[13]) <= 40 &&
++                peak(rec[14]) <= 40 && peak(prev[13]) <= 40 &&
++                ((prev[14] >> 24) != 126 || peak(prev[14]) > 96)) {
++                prev[14] = rec[14];
++            }
++        }
++    }
+     b.prims.append(rec, kPrimWords);
