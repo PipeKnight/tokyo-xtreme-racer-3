@@ -62,6 +62,10 @@ If the graphics driver rejects a built-in shader during validation, the game ski
 
 In builds made from this checkout, try `--road-filter 2` or `--road-filter 4` to sample distant road textures along their projected major axis. Use `--road-filter off` to restore original sampling. These options work independently of internal resolution. They can affect other perspective textures and increase GPU load. The default is off.
 
+The highway base texture uses destination alpha. Ignoring every blended draw left the asphalt unchanged even when filtering was selected. This build includes depth-writing 4-bit indexed surfaces with the matching blend equation. Screen copies, sprites and ordinary translucent overlays remain excluded. For less shimmer at low internal scales, try four taps before increasing the render scale.
+
+For a regression check, use a local NTSC SLUS-20831 highway replay in chase view with the yellow chevron sign to the right of the car. Keep the wide camera, inputs, field numbers and guest mip settings identical. The test clip starts from field 12446 with throttle from 12452. Capture raw PPMs for fields 12502 through 12508. Use an unfiltered 6× reference, a 1× run from the previous shader and a 1× run with the new one, both at the same tap count. Run `python tests/road_layer.py REFERENCE BEFORE AFTER` for two and four taps. The test compares moving road detail against the centered reference and checks the sign, map, car and bright gauge labels. The boxes are specific to this clip. No game state is included.
+
 Use `--mip-filter guest` for the game's own mip settings, `base` for level zero or `blend` to interpolate existing levels. The last option has no effect on a surface with only a base texture.
 
 ## Changes in v0.1.9
