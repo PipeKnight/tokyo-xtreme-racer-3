@@ -1,8 +1,14 @@
 # Tokyo Xtreme Racer 3
 
-**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/download/v0.1.16/TXR3Recomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/download/v0.1.16/TXR3Recomp-v0.1.16-Windows-x64.zip) · [v0.1.16 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/tag/v0.1.16)
+**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/download/v0.1.17/TXR3Recomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/download/v0.1.17/TXR3Recomp-v0.1.17-Windows-x64.zip) · [v0.1.17 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/tag/v0.1.17)
 
 Prepare a native runner from your own PlayStation 2 disc with [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/157e1781de61c1b338986a8f6350024838c048f1). The launcher, patches and tests build on the R: Racing Evolution and WRC projects. Keep the game, generated code, cache, logs and memory cards in ignored local storage.
+
+## Changes in v0.1.17
+
+[Release files](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/tag/v0.1.17)
+
+Choose 6× Ultra or 8× Extreme for higher internal resolution. The new road and mip filtering options help tune texture detail at a distance. The renderer checks GPU limits, warms up shaders and can return to 1× if a high scale fails. Windows setup also checks and repairs cached launcher files. Filtering now covers the blended road surface. Eligible 6× scenes on Windows use a faster Direct3D 12 path on discrete NVIDIA GPUs.
 
 ## Changes in v0.1.16
 
