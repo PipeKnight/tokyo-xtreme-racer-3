@@ -58,6 +58,10 @@ Use Auto for dynamic scaling or Low Spec for reduced GPU load. For a fixed scale
 
 Starting at 6× or 8× prepares both high-scale shader sets and a return to 1× when the device supports them. Set `PS2_PREWARM_ULTRA=0` to prepare only the selected scale for a shorter startup. Set `PS2_PREWARM_ULTRA=1` to prepare both high scales when starting at a fixed 1×–4×. Live switches can still pause during graphics memory transfers.
 
+On Windows with a discrete NVIDIA GPU, Direct3D 12 can use a specialized 6× shader with `--road-filter 2` or `--road-filter 4`. It skips texture and blend setup for triangle samples outside the shape. Only plain batches with 32-bit color and 16-bit depth qualify. Strip, split and mip-table draws keep their usual shaders. Set `PS2_GS_COLOR32=0` before launch to compare the generic path on the same device.
+
+To check the change, use the highway replay below, output at 1680×720 and match the final picture hashes by field number around 12500–12514. Verify both tap counts and check the log for `6x 32-bit color / 16-bit depth specialization` only in the enabled run. At 1×, 4× and on Vulkan the message should be absent for the active scale. Disable extra scale prewarming when checking this log at lower scales. Measure frame times in a separate run without picture readback.
+
 If the graphics driver rejects a built-in shader during validation, the game skips further attempts at that scale until you restart. A failed memory allocation can be retried in the same session.
 
 In builds made from this checkout, try `--road-filter 2` or `--road-filter 4` to sample distant road textures along their projected major axis. Use `--road-filter off` to restore original sampling. These options work independently of internal resolution. They can affect other perspective textures and increase GPU load. The default is off.

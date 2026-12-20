@@ -1,9 +1,117 @@
 --- a/runtime/src/gs/gpu/gpu.cpp
 +++ b/runtime/src/gs/gpu/gpu.cpp
-@@ -4906,6 +4906,105 @@
+@@ -156,6 +156,7 @@
+ WGPUComputePipeline g_raster_mip = nullptr;
+ // The draw program for batches whose tile lists are kept per strip (PS2_GPU_STRIPS, STRIPS in gs.wgsl), plain and with mipmap levels (built with
+ // g_raster_mip); nullptr without strips.
++WGPUComputePipeline g_color32 = nullptr;
+ WGPUComputePipeline g_raster_strips = nullptr, g_raster_strips_mip = nullptr;
+ std::thread *g_raster_mip_thread = nullptr;  // never destroyed: a running thread's destructor at exit would end the program
+ std::atomic<bool> g_raster_mip_ready{false};
+@@ -166,12 +167,15 @@
+     std::uint32_t x, y;
+     std::uint32_t param;
+     bool mip = false;  // kRaster only: the batch carries a mipmap table, so it needs the draw program built with HAS_MIP (g_raster_mip)
+-    bool strips = false;  // kRaster only: the batch's tile lists are kept per strip (g_raster_strips)
++    bool strips = false;
++    bool color32 = false; // Plain raster, 32-bit color with 16-bit depth only.
++    // kRaster strips: the batch's tile lists are kept per strip (g_raster_strips)
+ };
+ 
+ // The program a draw command runs. A batch with a mipmap table runs the HAS_MIP program, and waits here, once, until it is built.
+ WGPUComputePipeline pipeline_of(const Command &c) {
+     if (c.pipeline != kRaster) return g_pipelines[c.pipeline];
++    if (c.color32) return g_color32;
+     if (!c.mip) return c.strips ? g_raster_strips : g_pipelines[kRaster];
+     if (!g_raster_mip_ready.load(std::memory_order_acquire)) {
+         std::lock_guard<std::mutex> lock(g_raster_mip_lock);
+@@ -2997,7 +3001,12 @@
+     }
+     if (g_bench.capturing && hw::enabled()) hw::capture_batch(static_cast<std::uint32_t>(g_bench.subs.size()), static_cast<std::uint32_t>(g_commands.size()), b.prims.data(), prims, b.setups.data(), static_cast<std::uint32_t>(b.setups.size() / kSetupWords));
+     const std::uint32_t groups = raster_groups(lists);
+-    g_commands.push_back({kRaster, std::min(groups, 1024u), (groups + 1023) / 1024, param, mip_offset != 0xFFFFFFFFu, lists.strips || g_split});
++    // A batch shares the target formats. Strip and mip variants use the
++    // normal programs, including those with a table but no mip reads.
++    const bool color32 = g_color32 && g_scale == 6 && b.fpsm == PSMCT32 &&
++                         (b.zpsm == PSMZ16 || b.zpsm == PSMZ16S) &&
++                         !lists.strips && !g_split && !g_live && !hw::enabled() && mip_offset == 0xFFFFFFFFu;
++    g_commands.push_back({kRaster, std::min(groups, 1024u), (groups + 1023) / 1024, param, mip_offset != 0xFFFFFFFFu, lists.strips || g_split, color32});
+     g_shape_params.push_back(param);
+     if (job) {  // the helper has the records; the slots wait for its numbers
+         job->param = param;
+@@ -3763,7 +3772,7 @@
+         pass = wgpuCommandEncoderBeginComputePass(enc, &cd);
+     }
+     Pipeline current = kPipelines;
+-    bool current_mip = false, current_strips = false;  // a batch kept per strip runs another program (g_raster_strips)
++    bool current_mip = false, current_strips = false, current_color32 = false;  // a batch kept per strip runs another program (g_raster_strips)
+     ++g_submits;
+     ++g_total_passes;
+     static const unsigned skip = [] {  // PS2_GPU_SKIP=raster,snapshot: leave these kinds of work out (the picture is wrong; only to see what they cost)
+@@ -3783,12 +3792,13 @@
+         ++command_index;
+         ++g_dispatches[c.pipeline];
+         if (skip & (1u << c.pipeline)) continue;
+-        if (c.pipeline != current || c.mip != current_mip || c.strips != current_strips) {
++        if (c.pipeline != current || c.mip != current_mip || c.strips != current_strips || c.color32 != current_color32) {
+             wt::Scope s(wt::kSetPipeline);
+             wgpuComputePassEncoderSetPipeline(pass, pipeline_of(c));
+             current = c.pipeline;
+             current_mip = c.mip;
+             current_strips = c.strips;
++            current_color32 = c.color32;
+         }
+         const std::uint32_t offset = c.param * kParamStride;
+         {
+@@ -3979,17 +3989,18 @@
+         for (std::size_t i = 0; i < g_bench.subs.size(); ++i) {
+             WGPUComputePassEncoder pass = wgpuCommandEncoderBeginComputePass(enc, nullptr);
+             Pipeline current = kPipelines;
+-            bool current_mip = false, current_strips = false;
++            bool current_mip = false, current_strips = false, current_color32 = false;
+             for (std::size_t n = 0; n < g_bench.subs[i].commands.size(); ++n) {
+                 const Command &c = g_bench.subs[i].commands[n];
+                 if (skip & (1u << c.pipeline)) continue;
+                 if (size_filter && size_filter <= 2 && c.pipeline == kRaster && ((c.x * c.y <= 8u) == (size_filter == 1))) continue;  // 1: leave out the small runs (8 tiles or fewer), 2: leave out the big ones
+                 if (size_filter >= 3 && c.pipeline == kRaster && (g_bench_glow[i][n] != 0) == (size_filter == 3)) continue;  // 3: leave out the full-screen sprite passes (lane glow), 4: leave out all the others
+-                if (c.pipeline != current || c.mip != current_mip || c.strips != current_strips) {
++                if (c.pipeline != current || c.mip != current_mip || c.strips != current_strips || c.color32 != current_color32) {
+                     wgpuComputePassEncoderSetPipeline(pass, pipeline_of(c));
+                     current = c.pipeline;
+                     current_mip = c.mip;
+                     current_strips = c.strips;
++                    current_color32 = c.color32;
+                 }
+                 const std::uint32_t offset = c.param * kParamStride;
+                 wgpuComputePassEncoderSetBindGroup(pass, 0, bufs[i].group, 1, &offset);
+@@ -4882,7 +4893,7 @@
+ // Only Auto pays the additional compilation cost at initialization.
+ struct NativePrograms {
+     WGPUComputePipeline plain[kPipelines]{};
+-    WGPUComputePipeline mip{}, strips{}, strips_mip{};
++    WGPUComputePipeline mip{}, strips{}, strips_mip{}, color32{};
+     bool ready = false;
+     void exchange() {
+         if (g_raster_mip_thread) {
+@@ -4893,6 +4904,7 @@
+         g_raster_mip_ready.store(true, std::memory_order_release);
+         for (int i = 0; i < kPipelines; ++i) std::swap(plain[i], g_pipelines[i]);
+         std::swap(mip, g_raster_mip);
++        std::swap(color32, g_color32);
+         std::swap(strips, g_raster_strips);
+         std::swap(strips_mip, g_raster_strips_mip);
+     }
+@@ -4900,11 +4912,111 @@
+         for (auto &p : plain) if (p) wgpuComputePipelineRelease(p);
+         if (mip) wgpuComputePipelineRelease(mip);
+         if (strips) wgpuComputePipelineRelease(strips);
++        if (color32) wgpuComputePipelineRelease(color32);
+         if (strips_mip) wgpuComputePipelineRelease(strips_mip);
+         *this = {};
+     }
  };
  static NativePrograms native_programs;
- 
++
 +static bool scope_ok(bool *rejected = nullptr) {
 +    std::atomic<int> result{0};
 +    WGPUPopErrorScopeCallbackInfo cb = WGPU_POP_ERROR_SCOPE_CALLBACK_INFO_INIT;
@@ -102,11 +210,10 @@
 +    }
 +    return checked_programs(scale);
 +}
-+
+ 
  bool init(Mode m) {
      if (m == Mode::off) return false;
-     if (const std::string v = os::env("PS2_BATCH_LOG"); !v.empty()) {
-@@ -4937,7 +5036,7 @@
+@@ -4937,7 +5049,7 @@
  #ifdef _WIN32
          // At 4x, large D3D12 shaders can block the start of a race for tens of seconds.
          // Leave explicit requests alone and keep hardware D3D12 ahead of software adapters.
@@ -115,7 +222,7 @@
              order.push_back({WGPUInstanceBackend_Vulkan, "Vulkan"});
              order.push_back({WGPUInstanceBackend_DX12, "Direct3D 12"});
          } else
-@@ -4999,7 +5098,7 @@
+@@ -4999,7 +5111,7 @@
              g_bench.reps = std::clamp<unsigned long long>(reps, 1, 500);
          }
      }
@@ -124,7 +231,7 @@
      ps2::set_video_scale(g_scale);
      // PS2_SHARP_2D: how upscaled 2D art (text, icons, menus) is filtered, see SHARP in gs.wgsl: 0 plain bilinear, 1 sharp (the
      // default), 2 sharpest
-@@ -5035,7 +5134,7 @@
+@@ -5035,7 +5147,7 @@
      g_split = (strips_env == "2" || split_intel_default) && (g_tile == 4 || g_tile == 8) && !hw::enabled();
      g_split_why = split_intel_default ? "Intel default; PS2_GPU_STRIPS=0 turns it off" : "PS2_GPU_STRIPS=2";
      g_field_words = (1u << 19) * g_scale * g_scale;
@@ -133,7 +240,7 @@
      std::vector<std::uint32_t> tables;
      swizzle_tables(tables);
      g_swizzle = tables;
-@@ -5043,7 +5142,7 @@
+@@ -5043,7 +5155,7 @@
      g_tables = make_buffer(tables.size() * 4, WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst);
      wgpuQueueWriteBuffer(g_queue, g_tables, 0, tables.data(), tables.size() * 4);
      g_clut = make_buffer(static_cast<std::uint64_t>(kClutSlots) * kClutEntries * 4, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst);
@@ -142,7 +249,7 @@
      g_cache = make_buffer(static_cast<std::uint64_t>(kCacheWords) * 4, WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst);
      init_tex_overrides();
      const std::uint64_t decoded_words = static_cast<std::uint64_t>(kCachedWords) + kDecodedWords + (g_tex_overrides_enabled ? kDecodedOverrideWords : 0);
-@@ -5054,7 +5153,7 @@
+@@ -5054,7 +5166,7 @@
      g_dec_stat = !os::env("PS2_DECODE_CACHE_STAT").empty();
      dec_reset();
      g_cache_copy.assign(kCacheWords, 0);
@@ -151,7 +258,7 @@
      native_buffers.clear();
  #ifdef _WIN32
      if (g_scale == 2 && g_prime_startup_uploads && !hw::enabled() && !hwcache::g_on &&
-@@ -5101,7 +5200,47 @@
+@@ -5101,7 +5213,47 @@
          if (!native_programs.ready) native_programs.clear();
          else std::fprintf(stderr, "[gpu] Auto scale prepared native programs\n");
      }
@@ -200,7 +307,7 @@
      ensure_capacity();
      if (hw::enabled() && !g_bench.configured && os::env("PS2_GPU_HW_LIVE") != "0") {  // PS2_GPU_HW=1 without the bench draws the running game's plain shapes on the card
          hw::Context hc{g_device, g_queue, g_vram, g_tables, g_clut, g_scratch, g_cache, g_layout, {}, kUpload, kLoadClut, kRaster, kDecode, kSnapshot, g_scale, nullptr, bytes_of_vram(), kGsShader};
-@@ -5184,7 +5323,19 @@
+@@ -5184,7 +5336,19 @@
  #endif
      // a shader loaded with PS2_GS_SHADER may lack the later constants; TILE, EXPLICIT_FMA, SHARP, EDGE_CLAMP and HAS_MIP are listed only when it declares them
      const bool has_tile = shader_text.empty() || shader_text.find("override TILE") != std::string::npos;
@@ -220,7 +327,14 @@
      const bool has_mip = shader_text.empty() || shader_text.find("override HAS_MIP") != std::string::npos;
      const bool has_sharp = shader_text.empty() || shader_text.find("override SHARP") != std::string::npos;
      const bool has_edges = shader_text.empty() || shader_text.find("override EDGE_CLAMP") != std::string::npos;
-@@ -5213,7 +5364,7 @@
+@@ -5207,13 +5371,13 @@
+     const bool edges = g_scale_edges;
+     // `mip`: the draw program that reads mipmap levels (HAS_MIP in gs.wgsl); without it the program is the plain one. `strips`: the draw program for
+     // lists per strip (STRIPS in gs.wgsl, PS2_GPU_STRIPS)
+-    auto make_pipeline = [=](int entry, bool mip, bool strips = false) {
++    auto make_pipeline = [=](int entry, bool mip, bool strips = false, bool color32 = false) {
+         WGPUComputePipelineDescriptor cd = WGPU_COMPUTE_PIPELINE_DESCRIPTOR_INIT;
+         cd.layout = g_pipeline_layout;
          cd.compute.module = module;
          cd.compute.entryPoint = view(kEntryPoints[entry]);
          // a shader loaded with PS2_GS_SHADER may lack the later constants; each is listed only when the shader declares it
@@ -229,10 +343,11 @@
          std::size_t count = 0;
          const auto set = [&](bool declared, const char *key, double value) {
              if (!declared) return;
-@@ -5223,10 +5374,13 @@
+@@ -5223,10 +5387,14 @@
              ++count;
          };
          set(true, "SCALE", static_cast<double>(scale));
++        set(color32, "COLOR32", 1.0);
 +        set(wide_upload && entry == kUpload, "UPLOAD_GROUP", 256.0);
          set(has_tile, "TILE", static_cast<double>(tile));
          set(has_fma, "EXPLICIT_FMA", explicit_fma ? 1.0 : 0.0);
@@ -243,7 +358,16 @@
          set(has_mip, "HAS_MIP", mip ? 1.0 : 0.0);
          set(has_strips, "STRIPS", strips && !g_split ? 1.0 : 0.0);  // (the plain programs get false and TILE rows)
          set(has_split, "SPLIT", strips && g_split ? 1.0 : 0.0);       // the strip programs of split tiles (PS2_GPU_STRIPS=2)
-@@ -5274,9 +5428,9 @@
+@@ -5244,6 +5412,8 @@
+         g_raster_mip_thread = nullptr;
+     }
+     if (g_raster_mip) wgpuComputePipelineRelease(g_raster_mip);
++    if (g_color32) wgpuComputePipelineRelease(g_color32);
++    g_color32 = nullptr;
+     if (g_raster_strips) wgpuComputePipelineRelease(g_raster_strips);
+     if (g_raster_strips_mip) wgpuComputePipelineRelease(g_raster_strips_mip);
+     for (int i = 0; i < kPipelines; ++i) {
+@@ -5274,9 +5444,23 @@
  #endif
      for (int i = 0; i < kPipelines; ++i) {
          g_pipelines[i] = make_pipeline(i, false);
@@ -252,11 +376,25 @@
 -    if (strips && !(g_raster_strips = make_pipeline(kRaster, false, true))) return false;
 +        if (!g_pipelines[i]) { release_module(); return false; }
 +    }
++#ifdef _WIN32
++    if (scale == 6 && (taps == 2 || taps == 4) && g_vendor_id == 0x10de && shader_text.empty() && !hw::enabled() &&
++        !g_split && os::env("PS2_GS_COLOR32") != "0") {
++        WGPUAdapterInfo info = WGPU_ADAPTER_INFO_INIT;
++        if (wgpuAdapterGetInfo(g_adapter, &info) == WGPUStatus_Success) {
++            if (info.adapterType == WGPUAdapterType_DiscreteGPU &&
++                info.backendType == WGPUBackendType_D3D12) {
++                g_color32 = make_pipeline(kRaster, false, false, true);
++                if (g_color32) std::fprintf(stderr, "[gpu] 6x 32-bit color / 16-bit depth specialization\n");
++            }
++            wgpuAdapterInfoFreeMembers(info);
++        }
++    }
++#endif
 +    if (strips && !(g_raster_strips = make_pipeline(kRaster, false, true))) { release_module(); return false; }
      std::fprintf(stderr, "[gpu] %d shaders compiled in %.0f ms\n", kPipelines, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - compile_start).count());
  #ifdef __EMSCRIPTEN__
      if (has_mip) build_mip();  // the browser build has no threads
-@@ -5285,7 +5439,7 @@
+@@ -5285,7 +5469,7 @@
      // of live audio. Ordinary menu boots can overlap compilation with the intro.
      const auto warm_mip = os::env("PS2_GS_WAIT_MIP");
      if (has_mip && warm_mip != "0" &&
@@ -265,7 +403,7 @@
          g_raster_mip_thread && g_raster_mip_thread->joinable()) {
          g_raster_mip_thread->join();
          g_raster_mip_ready.store(true, std::memory_order_release);
-@@ -6336,7 +6490,12 @@
+@@ -6336,7 +6520,12 @@
  std::uint32_t scale() { return g_scale; }
  
  void set_scale(std::uint32_t new_scale) {
@@ -279,7 +417,7 @@
      if (new_scale == g_scale || g_mode == Mode::off || !g_device) {
          ps2::set_video_scale(g_scale);
          return;
-@@ -6362,9 +6521,27 @@
+@@ -6362,9 +6551,27 @@
          }
      }
  #endif
@@ -308,7 +446,7 @@
          // Resolve exactly as download() would. Retain the old scratch buffer
          // until its contents have been queued for the new native VRAM.
          flush_all();
-@@ -6381,6 +6558,32 @@
+@@ -6381,6 +6588,32 @@
      drop_stream();
      // the depth round trip's copies stay: each knows its scale, so a read still gives the game its bytes and a put-back at the new scale is refused
  
@@ -341,7 +479,7 @@
      g_scale = new_scale;
      ps2::set_video_scale(g_scale);
      g_copy_words = (1u << 20) * g_scale * g_scale;
-@@ -6389,7 +6592,7 @@
+@@ -6389,7 +6622,7 @@
      g_strips = tiles::strips() != 0;
  
      if (g_vram) wgpuBufferRelease(g_vram);
@@ -350,7 +488,7 @@
      // Releasing active 2x programs here can block the first native frame.
      // Park one set after draining submissions. The prepared native set
      // replaces the empty slots below. A later manual change releases it.
-@@ -6400,7 +6603,9 @@
+@@ -6400,7 +6633,9 @@
          std::fprintf(stderr, "[gpu] Auto scale retained previous programs\n");
      }
      if (g_readback) wgpuBufferRelease(g_readback);
@@ -361,7 +499,7 @@
          g_vram = make_buffer(static_cast<std::uint64_t>(kMemorySize) * g_scale * g_scale, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst);
          g_scratch = make_buffer((static_cast<std::uint64_t>(g_copy_words) + 2ull * g_field_words) * 4, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc);
          g_readback = make_buffer(static_cast<std::uint64_t>(g_copy_words) * 4, WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst);
-@@ -6427,19 +6632,21 @@
+@@ -6427,19 +6662,21 @@
          native_programs.exchange();
          native_programs.clear();
          std::fprintf(stderr, "[gpu] Auto scale reused native programs\n");
@@ -388,7 +526,7 @@
      } else {
          write_state(base_vram, 1, {});
      }
-@@ -6461,7 +6668,7 @@
+@@ -6461,7 +6698,7 @@
  }
  
  void apply_pending_scale() {
@@ -462,7 +600,21 @@
  }
  
  @compute @workgroup_size(64)
-@@ -1057,14 +1071,15 @@
+@@ -978,6 +992,13 @@
+         let nyb = spread_y(yb);
+         return blend4(tap32(s, pxa + pya, nxa | nya, k), tap32(s, pxb + pya, nxb | nya, k), tap32(s, pxa + pyb, nxa | nyb, k), tap32(s, pxb + pyb, nxb | nyb, k), fx, fy);
+     }
++    if (COLOR32 != 0u && s.dec < 0x10000000u) {
++        let last = arrayLength(&decoded) - 1u;
++        let row_a = s.dec + (ya << s.tw);
++        let row_b = s.dec + (yb << s.tw);
++        return blend4(decoded[min(row_a + xa, last)], decoded[min(row_a + xb, last)],
++                      decoded[min(row_b + xa, last)], decoded[min(row_b + xb, last)], fx, fy);
++    }
+     return blend4(fetch_at(s, xa, ya, k), fetch_at(s, xb, ya, k), fetch_at(s, xa, yb, k), fetch_at(s, xb, yb, k), fx, fy);
+ }
+ 
+@@ -1057,14 +1078,15 @@
      if (mxl == 0u) {
          return Pick(0u, 0.0, linear);
      }
@@ -480,7 +632,43 @@
  }
  
  fn blend4(c00: u32, c10: u32, c01: u32, c11: u32, fx: f32, fy: f32) -> u32 {
-@@ -1185,7 +1200,49 @@
+@@ -1078,8 +1100,11 @@
+     return o.x | (o.y << 8u) | (o.z << 16u) | (o.w << 24u);
+ }
+ 
++override COLOR32: u32 = 0u;
++
+ fn read_frame(s: Setup, l: Loc, k: u32) -> u32 {
+     let raw = load_at(l, k);
++    if (COLOR32 != 0u) { return raw; }
+     switch s.fpsm {
+         case 0x01u {
+             return raw | 0x80000000u;
+@@ -1106,6 +1131,12 @@
+ }
+ 
+ fn write_frame(s: Setup, l: Loc, k: u32, c: u32, mask: u32) {
++    if (COLOR32 != 0u) {
++        var v = c;
++        if (mask != 0u) { v = (c & ~mask) | (load_at(l, k) & mask); }
++        store(l, k, v);
++        return;
++    }
+     switch s.fpsm {
+         case 0x02u, 0x0Au {
+             let old = load_at(l, k);
+@@ -1175,8 +1206,8 @@
+             return false;
+         }
+         if (ztst != 1u) {
+-            let z = min(zin, s.zmax);
+-            let old = load_at(pix_zl, k) & s.zmax;
++            let z = min(zin, select(s.zmax, 0xFFFFu, COLOR32 != 0u));
++            let old = load_at(pix_zl, k) & select(s.zmax, 0xFFFFu, COLOR32 != 0u);
+             if ((ztst == 2u && z < old) || (ztst == 3u && z <= old)) {
+                 return false;
+             }
+@@ -1185,10 +1216,52 @@
      return true;
  }
  
@@ -530,8 +718,12 @@
 +fn plot(s: Setup, x: i32, y: i32, k: u32, at: Attr, axis: vec2<f32>) {
      let ux = u32(x);
      let uy = u32(y);
-     let z = min(at.z, s.zmax);
-@@ -1258,7 +1315,15 @@
+-    let z = min(at.z, s.zmax);
++    let z = min(at.z, select(s.zmax, 0xFFFFu, COLOR32 != 0u));
+     let fl = pix_fl;
+     var zl = Loc(0u, 0u, 0u);
+ 
+@@ -1258,7 +1331,15 @@
                      lv = nv * f32(1u << l.th);
                  }
              }
@@ -548,18 +740,39 @@
              if (i == 0u) {
                  t = c;
              } else {
-@@ -1467,6 +1532,7 @@
+@@ -1462,13 +1543,26 @@
+     return w > 0.0 || (w == 0.0 && inclusive != 0u);
+ }
+ 
+-fn shade_at(p: u32, s: Setup, x: i32, y: i32, k: u32, px: f32, py: f32) {
++fn shade_at(p: u32, setups: u32, mips: u32, x: i32, y: i32, k: u32, px: f32, py: f32) {
+     rt_copy = false;
      // word 1: the kind of shape in the low byte, bit 8 when the texture is an upscaled picture the GS drew (gpu.cpp, kUpscaledSource)
      let kind = data[p + 1u] & 0xFFu;
      upscaled_source = (data[p + 1u] & 0x100u) != 0u;
 +    var axis = vec2<f32>(0.0);
      var at: Attr;
      sharp_sprite = false;
++    var s: Setup;
++    // For ordinary triangles in the specialized program, reject uncovered
++    // samples before loading texture and blend state. Upright rectangle
++    // halves only need the texture flag to choose their coverage rule.
++    if (COLOR32 == 0u || kind != 0u) {
++        let si = data[p];
++        s = load_setup(setups + si * SETUP_WORDS);
++        if (HAS_MIP && mips != 0xFFFFFFFFu) {
++            s.mip_at = mips + si * MIP_WORDS;
++            s.mip = data[s.mip_at];
++        }
++    }
      switch kind {
-@@ -1497,55 +1563,65 @@
+         case 0u {
+             let x0 = fat(p + 4u);
+@@ -1496,56 +1590,70 @@
+             let flat = y0 == y1 || y1 == y2 || y2 == y0;
              let upright = x0 == x1 || x1 == x2 || x2 == x0;
              let level = fat(p + 25u) == 0.0 && fat(p + 26u) == 0.0;
-             let rect = SCALE > 1u && flat && upright && level && has(s, F_TME);
+-            let rect = SCALE > 1u && flat && upright && level && has(s, F_TME);
 -            let a0 = rect && (x1 == x2 || y1 == y2);
 -            let a1 = rect && (x2 == x0 || y2 == y0);
 -            let a2 = rect && (x0 == x1 || y0 == y1);
@@ -609,6 +822,8 @@
 -                let ay = ceil(ry0);
 -                qx = clamp(qx, ax, max(ax, ceil(rx1) - 1.0));
 -                qy = clamp(qy, ay, max(ay, ceil(ry1) - 1.0));
++            let rect = SCALE > 1u && flat && upright && level &&
++                       select(has(s, F_TME), (data[setups + data[p] * SETUP_WORDS] & F_TME) != 0u, COLOR32 != 0u);
 +            // Only rectangle halves need native-centre coverage and atlas clamps.
 +            // Keep the common interpolation below for the same depth rounding.
 +            var qx = px;
@@ -668,10 +883,13 @@
 +                    qx = clamp(qx, ax, max(ax, ceil(rx1) - 1.0));
 +                    qy = clamp(qy, ay, max(ay, ceil(ry1) - 1.0));
 +                }
++            }
++            if (COLOR32 != 0u) {
++                s = load_setup(setups + data[p] * SETUP_WORDS);
              }
              let w0 = cross2(x1 - qx, y2 - qy, x2 - qx, y1 - qy) * inv;
              let w1 = cross2(x2 - qx, y0 - qy, x0 - qx, y2 - qy) * inv;
-@@ -1564,6 +1640,7 @@
+@@ -1564,6 +1672,7 @@
              let t2 = vertex_tex(p, 2u);
              var t = weighted4(t0, t1, t2, w0, w1, w2);
              t.w = bary1(t0.w, t1.w, t2.w, w1, w2);
@@ -679,7 +897,7 @@
              at = Attr(c.x, c.y, c.z, c.w, t.x, t.y, t.z, t.w, tz);
          }
          case 1u {
-@@ -1701,7 +1778,7 @@
+@@ -1701,7 +1810,7 @@
              at = Attr(c.x, c.y, c.z, c.w, t.x, t.y, t.z, t.w, data[p + 24u]);
          }
      }
@@ -688,7 +906,7 @@
  }
  
  @compute @workgroup_size(64)
-@@ -1729,7 +1806,15 @@
+@@ -1729,7 +1838,15 @@
  
  @compute @workgroup_size(64)
  fn resolve(@builtin(global_invocation_id) gid: vec3<u32>) {
@@ -705,6 +923,46 @@
      if (i >= 1048576u) {
          return;
      }
+@@ -1771,8 +1888,21 @@
+     // Every set-up of a batch has the same frame and depth buffer: the batch key (gpu.cpp, cache.key) is FRAME's base, width and format and
+     // ZBUF's base and format, the only inputs of a set-up's frame and depth format words (30 to 39, fmt_words). So the pixel's frame and depth
+     // places are worked out once here, from the batch's first set-up, instead of on every change of set-up.
+-    pix_fl = addr(fmt_at(setups + 30u), u32(x), u32(y));
+-    pix_zl = addr(fmt_at(setups + 35u), u32(x), u32(y));
++    if (COLOR32 != 0u) {
++        let ux = u32(x);
++        let uy = u32(y);
++        let page = ((ux >> 6u) + (uy >> 5u) * data[setups + 31u]) * 2048u;
++        let off = spread_x(ux) | spread_y(uy);
++        pix_fl = Loc(((data[setups + 30u] >> 2u) + page + off) & 0xFFFFFu, 0u, 0xFFFFFFFFu);
++        // The two depth layouts use different swizzle tables with 64x64 pages.
++        let zpage = ((ux >> 6u) + (uy >> 6u) * data[setups + 36u]) * 8192u;
++        let zoff = tables[data[setups + 37u] + ((uy & 63u) << 6u) + (ux & 63u)];
++        let zbyte = data[setups + 35u] + zpage + zoff;
++        pix_zl = Loc((zbyte & 0x3FFFFFu) >> 2u, (zbyte & 2u) << 3u, 0xFFFFu);
++    } else {
++        pix_fl = addr(fmt_at(setups + 30u), u32(x), u32(y));
++        pix_zl = addr(fmt_at(setups + 35u), u32(x), u32(y));
++    }
+     // The pixel's place packed as a shape box is (x | y << 16): a box word minus it, or it minus a box word, has its bit 15 or 31 set exactly
+     // when that side of the box excludes the pixel (all values are below 2048, a box is never empty, and a borrow out of the low half only
+     // happens when the low half already says "outside").
+@@ -1787,12 +1917,6 @@
+         // The set-up is read again for every shape that reaches the pixel, not kept from the shape before: its words are the same for the whole
+         // group of threads and come from the cache, while a set-up kept across the loop (with the index it belongs to) cost the Intel compiler
+         // more than the reads (draw program 5 to 6 % faster in the God of War fights).
+-        let si = data[p];
+-        var s = load_setup(setups + si * SETUP_WORDS);
+-        if (HAS_MIP && mips != 0xFFFFFFFFu) {
+-            s.mip_at = mips + si * MIP_WORDS;
+-            s.mip = data[s.mip_at];
+-        }
+-        shade_at(p, s, x, y, k, px, py);
+-    }
+-}
++        shade_at(p, setups, mips, x, y, k, px, py);
++    }
++}
 --- a/host/window.cpp
 +++ b/host/window.cpp
 @@ -1049,12 +1049,14 @@
