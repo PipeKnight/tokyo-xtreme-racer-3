@@ -6,7 +6,9 @@ import tempfile
 
 root = Path(__file__).resolve().parents[1]
 patch, = (root / "patches").glob("*strip-lighting.patch")
-guard = "\n".join(line[1:] for line in patch.read_text().splitlines()
+endpoint, = (root / "patches").glob("*strip-endpoints.patch")
+guard = "\n".join(line[1:] for p in (endpoint, patch)
+                  for line in p.read_text().splitlines()
                   if line.startswith("+") and not line.startswith("+++"))
 source = r"""
 #include <algorithm>
@@ -17,7 +19,7 @@ namespace wide { constexpr float original=4.f/3; float ratio=2; float aspect(boo
 constexpr int kPrimWords=28;
 struct Batch { std::vector<std::uint32_t> prims; };
 using Record = std::vector<std::uint32_t>;
-void repair(Batch &b, const Record &rec, int attr=0x3c, bool g_live=false) {
+void repair(Batch &b, Record &rec, int attr=0x3c, bool g_live=false) {
     const bool fresh_batch=b.prims.empty();
 """ + guard + r"""
 }
@@ -49,6 +51,32 @@ int main() {
     bright[14]=0x7eff7700;
     repair(batch,bright);
     assert(batch.prims==a);
+    batch.prims=fixed;
+    repair(batch,bright);
+    assert(batch.prims==fixed && bright[14]==0x7eff7700);
+    // Takebashi, field 12448. A neutral pass with a corrupt endpoint.
+    Record flat=a, second=b;
+    flat[12]=flat[13]=second[12]=second[13]=second[14]=0x7e808080;
+    flat[14]=0xf63378d1;
+    flat[22]=second[22];
+    batch.prims=flat;
+    repair(batch,second);
+    assert(batch.prims[14]==second[14]);
+    // Field 12533, the second copy is corrupt across a vertical seam.
+    auto previous=a, current=b;
+    previous[12]=current[13]=0x7e131211;
+    previous[13]=0x7e0f0c0b;
+    previous[14]=0x7e000102;
+    current[12]=0x7e000000;
+    current[14]=0xb59cd080;
+    batch.prims=previous;
+    repair(batch,current);
+    assert(current[14]==previous[14] && batch.prims==previous);
+    current[14]=0xb59cd080;
+    current[21]++;
+    repair(batch,current);
+    assert(current[14]==0xb59cd080);
+    batch.prims=a;
     wide::ratio=wide::original;
     repair(batch,b);
     assert(batch.prims==a);

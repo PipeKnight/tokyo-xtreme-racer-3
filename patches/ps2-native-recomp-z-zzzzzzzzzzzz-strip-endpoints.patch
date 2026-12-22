@@ -1,0 +1,32 @@
+--- a/runtime/src/gs/gpu/gpu.cpp
++++ b/runtime/src/gs/gpu/gpu.cpp
+@@ -5741,4 +5741,29 @@
+     rec[2] = static_cast<std::uint32_t>(minx) | (static_cast<std::uint32_t>(miny) << 16);
+     rec[3] = static_cast<std::uint32_t>(maxx) | (static_cast<std::uint32_t>(maxy) << 16);
++    // Two copies of a clipped strip endpoint can disagree in either order.
++    // In the Genki opaque pass the five intact vertices all carry alpha 126.
++    // Keep both copies when the discontinuity could be intentional.
++    if (attr == 0x3c && rec[1] == 0 && !g_live && !b.prims.empty() &&
++        wide::aspect(false) > wide::original) {
++        auto *last = b.prims.data() + b.prims.size() - kPrimWords;
++        if (last[0] == rec[0] && last[1] == 0 && last[14] != rec[14] &&
++            last[8] == rec[8] && last[9] == rec[9] &&
++            last[21] == rec[21] && last[23] == rec[23] &&
++            (last[12] >> 24) == 126 && (last[13] >> 24) == 126 &&
++            (rec[12] >> 24) == 126 && (rec[13] >> 24) == 126 &&
++            ((last[14] >> 24) == 126) != ((rec[14] >> 24) == 126)) {
++            const bool seam = last[4] == rec[6] && last[5] == rec[7] &&
++                last[15] == rec[18] && last[17] == rec[20] && last[12] == rec[13];
++            const bool flat = last[22] == rec[22] && last[12] == 0x7e808080u &&
++                last[13] == last[12] && rec[12] == last[12] && rec[13] == last[12] &&
++                (last[14] == last[12] || rec[14] == last[12]);
++            const unsigned valid = (last[14] >> 24) == 126 ? last[14] : rec[14];
++            const bool dark = std::max({valid & 255u, (valid >> 8) & 255u, (valid >> 16) & 255u}) <= 40;
++            if (flat || (seam && dark)) {
++                if ((last[14] >> 24) == 126) rec[14] = last[14];
++                else last[14] = rec[14];
++            }
++        }
++    }
+     const bool fresh_batch = b.prims.empty();
+     // In a wide Genki view the clipped end of a textured strip can carry

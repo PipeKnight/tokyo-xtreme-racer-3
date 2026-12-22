@@ -174,6 +174,46 @@ def report_video(log_path, requested):
             pass  # A closed launcher console must not change the runner status.
 
 
+def has_present_stall(stream):
+    # A long race can put the first stall well outside both ends of the log.
+    # Keep one partial record across chunks even if a diagnostic line is huge.
+    event = re.compile(rb"(?m)^\[present\] (?:submitting and presenting a picture took |"
+                       rb"getting the next screen picture: status [^\r\n]{1,60} after )([0-9]{1,9}) ms ")
+    stream.seek(0)
+    carry = b""
+    while chunk := stream.read(262144):
+        data = carry + chunk
+        if any(int(match[1]) >= 1000 for match in event.finditer(data)):
+            return True
+        carry = data[data.rfind(b"\n") + 1:]
+        if len(carry) > 160:
+            carry = b"!"
+    return False
+
+
+def retry_presentation(logs, env):
+    """Retry just the display path after an automatic WebGPU session stalled."""
+    if ("PS2_SDL_RENDERER" in env or "SDL_RENDER_DRIVER" in env or
+            env.get("PS2_SCALE", "1") not in ("1", "2", "3", "4")):
+        return False
+    try:
+        # The runner can redirect stderr to its own session log.
+        paths = [*logs.glob("ps2run_*.log"), *logs.glob("runner-*.stderr.log")]
+        paths = [p for p in paths if not p.is_symlink() and p.is_file() and p.stat().st_size]
+        if not paths:
+            return False
+        with max(paths, key=lambda p: p.stat().st_mtime_ns).open("rb") as stream:
+            header = stream.read(65536)
+            if (b"[window] presenting through WebGPU" not in header or
+                    not has_present_stall(stream)):
+                return False
+    except OSError:
+        return False
+    env.update(PS2_SDL_RENDERER="1", SDL_RENDER_DRIVER="direct3d11")
+    print("Previous display stall. Trying accelerated SDL for this session.", flush=True)
+    return True
+
+
 def launch(args, disc, backend, identity, slot):
     runner_dir = backend / "build" / f"native-{slot}"
     runner = runner_dir / "ps2run.exe"
@@ -226,6 +266,10 @@ def launch(args, disc, backend, identity, slot):
     elif args.RenderScale:
         env["PS2_AUTO_SCALE"] = "1" if args.RenderScale == "auto" else "0"
         env["PS2_SCALE"] = "2" if args.RenderScale == "auto" else args.RenderScale
+    if (not args.Headless and not presentation and not os.environ.get("PS2_SDL_RENDERER")
+            and args.RenderScale not in ("low-spec", "low-spec-single")
+            and retry_presentation(logs, env)):
+        presentation = "sdl"
     if args.ControllerLayout:
         env["PS2_PAD_PROFILE"] = args.ControllerLayout
     if not args.Headless and presentation == "sdl" and getattr(args, "VSync", "auto") != "auto":

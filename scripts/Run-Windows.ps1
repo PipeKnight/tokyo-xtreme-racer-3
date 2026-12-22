@@ -269,7 +269,8 @@ try {
         'ps2-native-recomp-z-zzzzzzzz-clear-motion.patch',
         'ps2-native-recomp-z-zzzzzzzzz-strip-lighting.patch',
         'ps2-native-recomp-z-zzzzzzzzzz-presentation-audio.patch',
-        'ps2-native-recomp-z-zzzzzzzzzzz-ultra.patch')
+        'ps2-native-recomp-z-zzzzzzzzzzz-ultra.patch',
+        'ps2-native-recomp-z-zzzzzzzzzzzz-strip-endpoints.patch')
 
     # Later patches edit lines added by earlier ones. Check the stack in reverse
     # on private copies, leaving the installed sources intact even on failure.
