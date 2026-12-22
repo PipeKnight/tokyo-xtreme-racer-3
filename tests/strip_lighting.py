@@ -7,7 +7,8 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 patch, = (root / "patches").glob("*strip-lighting.patch")
 endpoint, = (root / "patches").glob("*strip-endpoints.patch")
-guard = "\n".join(line[1:] for p in (endpoint, patch)
+fallback, = (root / "patches").glob("*strip-fallback.patch")
+guard = "\n".join(line[1:] for p in (endpoint, patch, fallback)
                   for line in p.read_text().splitlines()
                   if line.startswith("+") and not line.startswith("+++"))
 source = r"""
@@ -77,7 +78,28 @@ int main() {
     repair(batch,current);
     assert(current[14]==0xb59cd080);
     batch.prims=a;
+    // Takebashi field 13941. No matching edge in this batch.
+    Record lone(28);
+    lone[12]=0x7e141212; lone[13]=0x7e0f0c0b; lone[14]=0x82fc3bfc;
+    Batch empty;
+    auto clipped=lone;
+    repair(empty,clipped);
+    assert(clipped[14]==lone[13] && empty.prims.empty());
+    for (int i=0; i<7; ++i) {
+        auto test=lone;
+        if (i==0) test[1]=1;
+        if (i==1) test[12]=0x7e002900;
+        if (i==2) test[13]=0x7f000000;
+        if (i==3) test[14]=0x7eff7700;
+        if (i==4) test[14]=0x805f3000;
+        const auto before=test;
+        repair(empty,test,i==5?0x3d:0x3c,i==6);
+        assert(test==before);
+    }
     wide::ratio=wide::original;
+    const auto untouched=lone;
+    repair(empty,lone);
+    assert(lone==untouched);
     repair(batch,b);
     assert(batch.prims==a);
 }

@@ -1,0 +1,23 @@
+--- a/runtime/src/gs/gpu/gpu.cpp
++++ b/runtime/src/gs/gpu/gpu.cpp
+@@ -5800,6 +5800,20 @@
+             }
+         }
+     }
++    // A clipped triangle at the edge of a strip can have no matching
++    // neighbour. Restrict this fallback to two dark opaque corners.
++    if (attr == 0x3c && rec[1] == 0 && !g_live && wide::aspect(false) > wide::original &&
++        (rec[12] >> 24) == 126 && (rec[13] >> 24) == 126 && (rec[14] >> 24) != 126) {
++        const auto peak = [](std::uint32_t c) {
++            return std::max({c & 255u, (c >> 8) & 255u, (c >> 16) & 255u});
++        };
++        const auto *prior = fresh_batch ? nullptr : b.prims.data() + b.prims.size() - kPrimWords;
++        const bool different_uv = prior && prior[0] == rec[0] && prior[1] == rec[1] &&
++            prior[8] == rec[8] && prior[9] == rec[9] &&
++            (prior[21] != rec[21] || prior[23] != rec[23]);
++        if (!different_uv && peak(rec[12]) <= 40 && peak(rec[13]) <= 40 && peak(rec[14]) >= 96)
++            rec[14] = rec[13];
++    }
+     b.prims.append(rec, kPrimWords);
+     // Every kStreamStep shapes of a big batch go to the tile helper at once (tiles.hpp), so its lists are mostly built when the batch ends.
+     if (const std::size_t words = b.prims.size(); words % (kPrimWords * tiles::kStreamStep) == 0) {
