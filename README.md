@@ -1,8 +1,14 @@
 # Tokyo Xtreme Racer 3
 
-**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/download/v0.1.18/TXR3Recomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/download/v0.1.18/TXR3Recomp-v0.1.18-Windows-x64.zip) · [v0.1.18 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/tag/v0.1.18)
+**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/download/v0.1.19/TXR3Recomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/download/v0.1.19/TXR3Recomp-v0.1.19-Windows-x64.zip) · [v0.1.19 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/tag/v0.1.19)
 
 Prepare a native runner from your own PlayStation 2 disc with [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/157e1781de61c1b338986a8f6350024838c048f1). The launcher, patches and tests build on the R: Racing Evolution and WRC projects. Keep the game, generated code, cache, logs and memory cards in ignored local storage.
+
+## Changes in v0.1.19
+
+[Release files](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/tag/v0.1.19)
+
+At 2× and higher, small indexed HUD sprites that shrink their source textures can keep fine strokes inside each pixel. This does not replace the original fonts. Native-scale GPU readback now shares a submission with preceding draws when possible. The desktop runtime also gains stereo voice diagnostics. Manual resolution changes can reuse shader pipelines at 1× through 4×. Reduced green and purple flashes on clipped road geometry in wide camera mode. Some lighting artefacts may remain.
 
 ## Changes in v0.1.18
 
