@@ -1,8 +1,18 @@
 # Tokyo Xtreme Racer 3
 
-**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/download/v0.1.20/TXR3Recomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/download/v0.1.20/TXR3Recomp-v0.1.20-Windows-x64.zip) · [v0.1.20 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/tag/v0.1.20)
+**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/download/v0.1.22/TXR3Recomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/download/v0.1.22/TXR3Recomp-v0.1.22-Windows-x64.zip) · [v0.1.22 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/tag/v0.1.22)
 
 Prepare a native runner from your own PlayStation 2 disc with [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/157e1781de61c1b338986a8f6350024838c048f1). The launcher, patches and tests build on the R: Racing Evolution and WRC projects. Keep the game, generated code, cache, logs and memory cards in ignored local storage.
+
+## Changes in v0.1.22
+
+[Release files](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/tag/v0.1.22)
+
+The audio queue can now keep playing through a brief stall even when the game is already below full speed. This reduces short gaps in the sound. Sustained slowdowns can still interrupt playback.
+
+Edge smoothing takes the output pixel footprint into account when reducing the image size.
+
+On Windows, choose **Skip this screen next time** in the portable disc picker. Hold **Shift** when opening the EXE to change settings or select another disc. If the image moves, the picker opens again.
 
 ## Changes in v0.1.21
 
