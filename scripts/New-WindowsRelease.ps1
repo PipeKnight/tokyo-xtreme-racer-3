@@ -6,8 +6,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$backend = 'ps2-native-recomp-6753caa7e348e86d3a47f1337602522bc476d17e.zip'
-$archiveHash = '642034AFD44705D28FA8F77CE881B1D5EC1C1D2EC11694650F54AB406FBBFF51'
+$backend = 'ps2-native-recomp-ead305f033643cf9d3239cf90acc2fb676a5052e.zip'
+$archiveHash = '522307C86AB1A0793D503363066CBC8598149632D0472FE9842E28FC800AC303'
 if (!$BackendArchive) {
     $BackendArchive = Join-Path $root "local/setup/$backend"
     if (!(Test-Path -LiteralPath $BackendArchive -PathType Leaf)) {
