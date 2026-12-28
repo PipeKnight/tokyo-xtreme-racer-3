@@ -29,6 +29,7 @@ class StageTests(unittest.TestCase):
     def simulate(self, command, work, env, log, progress):
         limit = command[command.index("--frames") + 1]
         self.assertEqual(env["PS2_THREADS"], "0")
+        self.assertEqual(env["PS2_PREWARM_STANDARD"], "0")
         self.assertEqual(env["PS2_VU_LIVE_DRAIN"], "1")
         self.assertEqual(env["PS2_VU_LIVE_PRIORITY"], "normal")
         self.assertEqual(env["PS2_VU_LIVE_JOBS"], "2")
