@@ -25,7 +25,8 @@
     "opens": "game",
     "program": [
       "TXR3Recomp-Windows-x64.exe",
-      "TXR3Recomp-Linux-x64.AppImage"
+      "TXR3Recomp-Linux-x64.AppImage",
+      "TXR3Recomp.app"
     ],
     "args": [
       "--disc",
@@ -40,7 +41,8 @@
   "prepare": {
     "program": [
       "TXR3Recomp-Windows-x64.exe",
-      "TXR3Recomp-Linux-x64.AppImage"
+      "TXR3Recomp-Linux-x64.AppImage",
+      "TXR3Recomp.app"
     ],
     "args": [
       "--prepare",
