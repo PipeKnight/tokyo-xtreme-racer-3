@@ -1,8 +1,14 @@
 # Tokyo Xtreme Racer 3
 
-**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/download/v1.0.0/TXR3Recomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/download/v1.0.0/TXR3Recomp-v1.0.0-Windows-x64.zip) · [v1.0.0 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/tag/v1.0.0)
+**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/download/v1.0.1/TXR3Recomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/download/v1.0.1/TXR3Recomp-v1.0.1-Windows-x64.zip) · [v1.0.1 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/tag/v1.0.1)
 
 Prepare a native runner from your own PlayStation 2 disc with [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/157e1781de61c1b338986a8f6350024838c048f1). The launcher, patches and tests build on the R: Racing Evolution and WRC projects. Keep the game, generated code, cache, logs and memory cards in ignored local storage.
+
+## Changes in v1.0.1
+
+[Release files](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/tag/v1.0.1)
+
+On Apple Silicon, the new macOS ZIP puts the RecompLauncher profile next to the app. It tells the launcher which app to open for setup and play, so it can find the memory cards in the managed data folder. The DMG remains available for standalone installs. Existing save filenames and locations are unchanged.
 
 ## Changes in v1.0.0
 
