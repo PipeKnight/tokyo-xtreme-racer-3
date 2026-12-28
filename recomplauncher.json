@@ -22,6 +22,7 @@
     }
   ],
   "start": {
+    "opens": "game",
     "program": [
       "TXR3Recomp-Windows-x64.exe",
       "TXR3Recomp-Linux-x64.AppImage"

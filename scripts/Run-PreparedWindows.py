@@ -16,7 +16,7 @@ from pathlib import Path
 
 
 BACKEND_REVISION = "ead305f033643cf9d3239cf90acc2fb676a5052e"
-RUNNER_REVISION = "txr3-27"
+RUNNER_REVISION = "txr3-32"
 PREPARE_FIRST = "Run --prepare with this disc before using --direct."
 INSPECTOR = Path(__file__).with_name("Inspect-Disc.py")
 
@@ -272,6 +272,8 @@ def launch(args, disc, backend, identity, slot):
         presentation = "sdl"
     if args.ControllerLayout:
         env["PS2_PAD_PROFILE"] = args.ControllerLayout
+    # button layouts of controllers that SDL does not know
+    env.setdefault("PS2_PAD_LIST", str(Path(__file__).resolve().parents[1] / "third_party/gamecontrollerdb/gamecontrollerdb.txt"))
     if not args.Headless and presentation == "sdl" and getattr(args, "VSync", "auto") != "auto":
         env["SDL_RENDER_VSYNC"] = "1" if args.VSync == "on" else "0"
     if not args.Headless and args.RenderScale in ("3", "4", "6", "8"):
