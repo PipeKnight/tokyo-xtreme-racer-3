@@ -481,7 +481,7 @@ Checked with the finished files and the American disc `SLUS-20831`, on Linux wit
 - [x] The save in the game: 188 of 188 pictures and the sound are the same as in v1.0.1. A restart with it: 124 of 124 pictures and the sound are the same as in v0.1.23.
 - [x] The finished EXE under Wine: its files, its disc check with the right disc and a wrong one, and the begin of the setup. A stand-in took the place of the game.
 - [x] The start with an input as broken as on the affected PCs, on Windows on GitHub. A small program stood in for the game.
-- [ ] Why the sound of a drive is not always the same. In 2 of 5 drives, one voice started one picture (17 ms) later than usual. v1.0.1 differs from its usual sound too, in 3 of 12 drives.
+- [x] Why the sound of a drive was not always the same: in 2 of 5 drives, one voice started one picture (17 ms) later than usual, and v1.0.1 did this too. It was my test, not the game. The test pressed the buttons in real time, so a press could reach the game one picture later. With each press set at an exact picture, four drives of v1.0.2 gave the same sound, byte for byte.
 - [ ] The whole setup and the game on a real Windows PC, a Steam Deck and a Mac.
 - [ ] The Japanese and other discs that setup recognizes.
 - [ ] AMD and Intel graphics cards, real controllers and wheels.
