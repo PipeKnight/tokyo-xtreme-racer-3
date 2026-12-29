@@ -20,7 +20,7 @@ using System.Windows.Forms;
 internal static class TXR3Recomp
 {
     internal const string Version = "1.0.1";
-    private const string Backend = "ps2-native-recomp-4814ac0986bfa44f2387a50639f03c59c9d61b11.zip";
+    private const string Backend = "ps2-native-recomp-7cb669f36bd63a55b5c3d649d981c52817b983ee.zip";
     private const string Help =
         "Tokyo Xtreme Racer 3 Recomp\n\n" +
         "TXR3Recomp-Windows-x64.exe [--disc PATH] [--data-dir PATH] [--setup-dir PATH]\n" +
