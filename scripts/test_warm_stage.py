@@ -2,6 +2,7 @@ import contextlib
 import importlib.util
 import io
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -24,7 +25,7 @@ class StageTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         self.args = SimpleNamespace(cache=self.root, serial="SLUS-20831", version="1.00",
-                                    compiler="cc", disc="disc", runner="runner", progress=True)
+                                    compiler="cc", disc="disc", runner=Path(__file__), progress=True)
 
     def simulate(self, command, work, env, log, progress):
         limit = command[command.index("--frames") + 1]
@@ -123,6 +124,43 @@ class StageTests(unittest.TestCase):
         (self.root / "ee/12345678-unit.dll").touch()
         self.assertEqual(stage.build_counts(self.root), (1, 2))
 
+    @unittest.skipUnless(os.name == "posix", "stops the game with a signal")
+    def test_only_a_game_that_stands_still_is_stopped(self):
+        # A minute passes with every look at the clock. The game says nothing in between.
+        def run(draw, frames=30, pictures=300):
+            work = self.root / "work"
+            shutil.rmtree(work, ignore_errors=True)
+            (work / "pictures").mkdir(parents=True)
+            clock = iter(range(0, 100000, 60))
+            looks = []
+
+            def wait(process, timeout=None):
+                if not timeout or len(looks) >= frames:
+                    return 0
+                looks.append(0)
+                if draw(len(looks)):
+                    (work / f"pictures/frame_{len(looks) * pictures:05d}.ppm").touch()
+                raise subprocess.TimeoutExpired("runner", timeout)
+
+            with patch.object(stage.subprocess.Popen, "wait", wait), patch.object(stage.time, "monotonic", lambda: next(clock)), \
+                    patch.object(stage.os, "killpg", create=True) as kill, contextlib.redirect_stdout(io.StringIO()) as out:
+                try:
+                    stage.run_bounded(["true", "--frames", "3000"], work, dict(os.environ), self.root / "log", True)
+                    return "finished", len(looks), out.getvalue(), sorted(p.name for p in (work / "pictures").iterdir())
+                except subprocess.TimeoutExpired:
+                    self.assertTrue(kill.called)
+                    return "stopped", len(looks), out.getvalue(), None
+
+        slow = run(lambda look: look % 3 == 0, 18)
+        self.assertEqual(slow[:2], ("finished", 18))
+        self.assertIn("picture 5100", run(lambda look: True, 18)[2])
+        self.assertEqual(len(slow[3]), 1)
+        self.assertEqual(run(lambda look: False)[:2], ("stopped", 5))
+        self.assertEqual(run(lambda look: True)[:2], ("stopped", 20))  # twenty minutes are the end in any case
+        # 600 pictures are a fifth of the way: at 100 a minute it would take half an hour, at 200 a quarter
+        self.assertEqual(run(lambda look: True, 15, 100)[:2], ("stopped", 5))
+        self.assertEqual(run(lambda look: True, 15, 200)[:2], ("finished", 15))
+
     def test_slow_drain_replays_once_with_private_cache(self):
         def slow(command, work, env, log, progress):
             if (work / "retry").is_dir():
@@ -194,6 +232,29 @@ class StageTests(unittest.TestCase):
         self.assertTrue((self.root / ".prefer-vulkan").is_file())
         self.assertFalse((self.root / "ee/87654321-failed.dll").exists())
         self.assertTrue(list(self.root.glob(".easy-setup-*")))
+
+    def test_programs_of_another_version_are_prepared_again(self):
+        def runner(command, cwd, env, **options):
+            # As the runner does: what it cannot use is removed, here from the copies.
+            self.assertNotEqual(Path(env["PS2_VU_LIVE"]), self.root / "vu")
+            self.assertEqual(env["PS2_GS"], "soft")
+            if self.refused:
+                next(Path(env["PS2_VU_LIVE"]).iterdir()).unlink()
+
+        with patch.object(stage, "run_bounded", side_effect=self.simulate) as run, \
+                patch.object(stage.subprocess, "run", side_effect=runner) as look:
+            self.refused = False
+            stage.warm(self.args)
+            stage.warm(self.args)
+            stage.warm(self.args)
+            self.assertEqual((run.call_count, look.call_count), (1, 1))  # the same runner is asked once
+            (self.root / ".easy-setup-loads").unlink()
+            self.refused = True
+            stage.warm(self.args)
+            self.assertEqual((run.call_count, look.call_count), (2, 2))
+            look.side_effect = subprocess.TimeoutExpired("runner", 1)
+            stage.warm(self.args)
+            self.assertEqual((run.call_count, look.call_count), (2, 3))
 
     def test_warm_and_repair_incomplete_cache(self):
         with patch.object(stage, "run_bounded", side_effect=self.simulate) as run:
