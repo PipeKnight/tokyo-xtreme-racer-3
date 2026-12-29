@@ -225,6 +225,17 @@ def retry_presentation(logs, env):
     return True
 
 
+def refuse_second_start(card):
+    """The running game holds a lock beside its memory card. A second game would get no card and could not save."""
+    try:
+        with open(f"{card}.lock", "r+b"):  # a file that a crash left behind can be opened
+            pass
+    except FileNotFoundError:
+        pass
+    except PermissionError:
+        raise OSError("The game is already running. Close it before you start it again.") from None
+
+
 def launch(args, disc, backend, identity, slot):
     runner_dir = backend / "build" / f"native-{slot}"
     runner = runner_dir / "ps2run.exe"
@@ -315,7 +326,9 @@ def launch(args, disc, backend, identity, slot):
     if args.Widescreen or getattr(args, "WideCamera", False):
         command.append("--widescreen")
     if not args.NoSave:
-        command.extend(("--memcard", str(player / f"txr3-{identity['serial'].lower()}.ps2")))
+        card = player / f"txr3-{identity['serial'].lower()}.ps2"
+        refuse_second_start(card)
+        command.extend(("--memcard", str(card)))
     if args.FrameLimit:
         command.extend(("--frames", str(args.FrameLimit)))
 
