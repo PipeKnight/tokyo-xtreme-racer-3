@@ -552,6 +552,7 @@ Checked with the finished files and the American disc `SLUS-20831`, on Linux wit
 - [x] A second start while the game runs: it is refused, the first game goes on and its memory card stays as it was.
 - [x] The finished EXE under Wine: its version, its disc check with the right disc and a wrong one, and the begin of the setup. A stand-in took the place of the game.
 - [x] The finished EXE, marked as a file from a browser, on Windows on GitHub with a made-up disc, with `--prepare` and by double-click: the setup installs its tools. It ended before the compiler, because the site of one tool (BusyBox) does not serve GitHub's machine.
+- [x] The files on the public page: all are the checked ones. The AppImage from there did the whole setup into an empty folder and started twice.
 - [ ] Battles in Nagoya and Osaka.
 - [ ] The whole setup and the game on a real Windows PC, a Steam Deck and a Mac.
 - [ ] AMD and Intel graphics cards, real controllers and wheels.
