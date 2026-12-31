@@ -536,6 +536,26 @@ Checked with the finished files and the American disc `SLUS-20831`, on Linux wit
 - [ ] The whole setup and the game on a real Windows PC, a Steam Deck and a Mac.
 - [ ] AMD and Intel graphics cards, real controllers and wheels.
 
+### Release v1.0.4
+
+Published on 31 December 2026 from `535040c`, built in [run 52942546820](https://github.com/PipeKnight/tokyo-xtreme-racer-3/actions/runs/52942546820). The commits after it are not part of this version.
+
+Checked with the finished files and the American disc `SLUS-20831`, on Linux with an NVIDIA card:
+
+- [x] Checksums, and the contents of all packages against the commit.
+- [x] The update from v1.0.3: it builds the game anew. Memory card and keys stayed as they were, a quick save from v1.0.3 still loads, and 5 of 5 pictures are the same as in v1.0.3.
+- [x] A battle in Tokyo from a new game to the save after it, in seven pieces, against v1.0.3: the sound and the written memory card are the same. The pictures differ where this version corrects them: distant lamps, distant walls and road markings, and some building fronts. In one picture v1.0.3 covers more than half of the view with a black shape when the rival comes close, and v1.0.4 does not. The program lost the battle.
+- [x] A restart with this card: 124 of 124 pictures and the sound are the same as in v1.0.3, and the card stayed as it was.
+- [x] The distant lamps in Tokyo, Nagoya and Osaka, before and after, on a test build with this correction.
+- [x] The sound of a scripted run of 56 seconds: byte for byte the same as in v1.0.3.
+- [x] The preparation of the graphics card in the setup, with an empty cache and again with a full one, and a start with each of the 34 choices of the launcher settings.
+- [x] A second start while the game runs: it is refused, the first game goes on and its memory card stays as it was.
+- [x] The finished EXE under Wine: its version, its disc check with the right disc and a wrong one, and the begin of the setup. A stand-in took the place of the game.
+- [x] The finished EXE, marked as a file from a browser, on Windows on GitHub with a made-up disc, with `--prepare` and by double-click: the setup installs its tools. It ended before the compiler, because the site of one tool (BusyBox) does not serve GitHub's machine.
+- [ ] Battles in Nagoya and Osaka.
+- [ ] The whole setup and the game on a real Windows PC, a Steam Deck and a Mac.
+- [ ] AMD and Intel graphics cards, real controllers and wheels.
+
 ### Launcher Features in RecompLauncher
 
 RecompLauncher counts four features since December 2026. Results out of six in older notes use the previous scale.
