@@ -2,7 +2,7 @@
 
 **Distant street lamps have their glow again.** Far away they had only a tiny dot or nothing. The game looked for the smaller versions of the glow in the wrong place. A player reported it with pictures from three cities. Thank you!
 
-**Torn shapes and flashes have lost their cause.** The drawing data left the PS2's vector unit one step too early. Earlier versions hid the results with four workarounds: black pictures in the chase view next to a rival, bright seams, and green or purple flashes in a wide picture. They are out or off now.
+**Buildings are lit correctly, and torn shapes and flashes have lost their cause.** The light on some building fronts was wrong. The drawing data left the PS2's vector unit one step too early. Earlier versions hid the results with four workarounds: black pictures in the chase view next to a rival, bright seams, and green or purple flashes in a wide picture. They are out or off now.
 
 **Display settings in the game.** Press **F1** and choose **Display settings**: full screen, window size, VSync, less input lag and a line with the speed. Your choice is kept in `keys.ini`. A choice in RecompLauncher or on the command line wins, and its line in the menu is then locked. Less input lag needs a computer with some speed to spare.
 
