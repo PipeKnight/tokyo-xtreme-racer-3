@@ -1,0 +1,78 @@
+Take out the repairs of strip lighting, endpoints and lonely vertices in wide pictures
+
+They guessed at corners that the late last value of a drawing packet had spoiled. kick-delay removes the cause.
+
+diff --git a/runtime/src/gs/gpu/gpu.cpp b/runtime/src/gs/gpu/gpu.cpp
+--- a/runtime/src/gs/gpu/gpu.cpp
++++ b/runtime/src/gs/gpu/gpu.cpp
+@@ -5989,70 +5989,7 @@
+     rec[0] = setup_index;
+     rec[2] = static_cast<std::uint32_t>(minx) | (static_cast<std::uint32_t>(miny) << 16);
+     rec[3] = static_cast<std::uint32_t>(maxx) | (static_cast<std::uint32_t>(maxy) << 16);
+-    // Two copies of a clipped strip endpoint can disagree in either order.
+-    // In the Genki opaque pass the five intact vertices all carry alpha 126.
+-    // Keep both copies when the discontinuity could be intentional.
+-    if (attr == 0x3c && rec[1] == 0 && !g_live && !b.prims.empty() &&
+-        wide::aspect(false) > wide::original) {
+-        auto *last = b.prims.data() + b.prims.size() - kPrimWords;
+-        if (last[0] == rec[0] && last[1] == 0 && last[14] != rec[14] &&
+-            last[8] == rec[8] && last[9] == rec[9] &&
+-            last[21] == rec[21] && last[23] == rec[23] &&
+-            (last[12] >> 24) == 126 && (last[13] >> 24) == 126 &&
+-            (rec[12] >> 24) == 126 && (rec[13] >> 24) == 126 &&
+-            ((last[14] >> 24) == 126) != ((rec[14] >> 24) == 126)) {
+-            const bool seam = last[4] == rec[6] && last[5] == rec[7] &&
+-                last[15] == rec[18] && last[17] == rec[20] && last[12] == rec[13];
+-            const bool flat = last[22] == rec[22] && last[12] == 0x7e808080u &&
+-                last[13] == last[12] && rec[12] == last[12] && rec[13] == last[12] &&
+-                (last[14] == last[12] || rec[14] == last[12]);
+-            const unsigned valid = (last[14] >> 24) == 126 ? last[14] : rec[14];
+-            const bool dark = std::max({valid & 255u, (valid >> 8) & 255u, (valid >> 16) & 255u}) <= 40;
+-            if (flat || (seam && dark)) {
+-                if ((last[14] >> 24) == 126) rec[14] = last[14];
+-                else last[14] = rec[14];
+-            }
+-        }
+-    }
+     const bool fresh_batch = b.prims.empty();
+-    // In a wide Genki view the clipped end of a textured strip can carry
+-    // unrelated bits in RGBA. The next triangle repeats the same edge with
+-    // coherent lighting. T may wrap at a vertical texture seam.
+-    // Match X, Y, S and Q on both endpoints. Repair the copy still in this CPU batch only.
+-    if (!fresh_batch && attr == 0x3c && wide::aspect(false) > wide::original &&
+-        !g_live && rec[1] == 0 && (rec[12] >> 24) == 126 &&
+-        (rec[13] >> 24) == 126 && (rec[14] >> 24) == 126) {
+-        auto *prev = b.prims.data() + b.prims.size() - kPrimWords;
+-        if (prev[0] == rec[0] && prev[1] == 0 && prev[12] == rec[13] &&
+-            (prev[13] >> 24) == 126 && prev[14] != rec[14] &&
+-            prev[4] == rec[6] && prev[5] == rec[7] &&
+-            prev[8] == rec[8] && prev[9] == rec[9] &&
+-            prev[15] == rec[18] && prev[17] == rec[20] &&
+-            prev[21] == rec[21] && prev[23] == rec[23]) {
+-            const auto peak = [](std::uint32_t c) {
+-                return std::max({c & 255u, (c >> 8) & 255u, (c >> 16) & 255u});
+-            };
+-            if (peak(rec[12]) <= 40 && peak(rec[13]) <= 40 &&
+-                peak(rec[14]) <= 40 && peak(prev[13]) <= 40 &&
+-                ((prev[14] >> 24) != 126 || peak(prev[14]) > 96)) {
+-                prev[14] = rec[14];
+-            }
+-        }
+-    }
+-    // A clipped triangle at the edge of a strip can have no matching
+-    // neighbour. Restrict this fallback to two dark opaque corners.
+-    if (attr == 0x3c && rec[1] == 0 && !g_live && wide::aspect(false) > wide::original &&
+-        (rec[12] >> 24) == 126 && (rec[13] >> 24) == 126 && (rec[14] >> 24) != 126) {
+-        const auto peak = [](std::uint32_t c) {
+-            return std::max({c & 255u, (c >> 8) & 255u, (c >> 16) & 255u});
+-        };
+-        const auto *prior = fresh_batch ? nullptr : b.prims.data() + b.prims.size() - kPrimWords;
+-        const bool different_uv = prior && prior[0] == rec[0] && prior[1] == rec[1] &&
+-            prior[8] == rec[8] && prior[9] == rec[9] &&
+-            (prior[21] != rec[21] || prior[23] != rec[23]);
+-        if (!different_uv && peak(rec[12]) <= 40 && peak(rec[13]) <= 40 && peak(rec[14]) >= 96)
+-            rec[14] = rec[13];
+-    }
+     b.prims.append(rec, kPrimWords);
+     // Every kStreamStep shapes of a big batch go to the tile helper at once (tiles.hpp), so its lists are mostly built when the batch ends.
+     if (const std::size_t words = b.prims.size(); words % (kPrimWords * tiles::kStreamStep) == 0) {

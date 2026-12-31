@@ -185,7 +185,8 @@ mkdir -p -- "$data/logs"
 export PS2_EE_LIVE="$cache/ee" PS2_VU_LIVE="$cache/vu"
 export PS2_EE_LIVE_REPEATED_INTERPRET=1 PS2_LANGUAGE=${PS2_LANGUAGE:-1}
 export PS2_EE_CXX="${PS2_EE_CXX:-$CXX}" PS2_VU_CXX="${PS2_VU_CXX:-$CXX}"
-export PS2_TXR3_CAMERA_GUARD="${PS2_TXR3_CAMERA_GUARD:-1}"
+# The kick-delay patch removed the cause. 1 switches the old workaround on for comparison.
+export PS2_TXR3_CAMERA_GUARD="${PS2_TXR3_CAMERA_GUARD:-0}"
 if (( wide_camera )); then export PS2_WIDE_CAMERA=1; fi
 if [[ -n "$size" ]]; then export PS2_WINDOW_SIZE="$size"; fi
 if (( ! headless )); then

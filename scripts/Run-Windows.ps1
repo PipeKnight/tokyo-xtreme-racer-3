@@ -286,7 +286,7 @@ try {
     }
     $env:PS2_EE_CXX = $compiler
     $env:PS2_EE_LIVE_REPEATED_INTERPRET = '1'
-    if ($null -eq $env:PS2_TXR3_CAMERA_GUARD) { $env:PS2_TXR3_CAMERA_GUARD = '1' }
+    if ($null -eq $env:PS2_TXR3_CAMERA_GUARD) { $env:PS2_TXR3_CAMERA_GUARD = '0' }
     if (!$env:PS2_LANGUAGE) { $env:PS2_LANGUAGE = '1' }
     if (!$Headless -and $Presentation -eq 'SDL') {
         $env:PS2_SDL_RENDERER = '1'

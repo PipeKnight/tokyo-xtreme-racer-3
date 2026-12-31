@@ -427,7 +427,7 @@ Windows x64, NVIDIA RTX 4070, headless Vulkan, 1×. These checks cover the suppl
 - A separate virtual SDL controller run triggered the challenge with Back + RB, accelerated on RT and stopped on LT. The fixed guest event script bypasses SDL. Keep these tests separate.
 - Replayed the same C1 start with virtual RT values of 0, 8192, 16384 and 32767 from frame 12500 for 1000 frames. The guest received 0, 63, 127 and 255 on Cross. At frame 13490 the first two runs showed 0 mph, half travel showed 70 mph and full travel 71 mph. Full LT from frame 13550 sent 255 on Square and stopped the car by frame 13999. Check the narrow response range on a physical pad before deciding whether to offer a curve.
 - The full cold route on Vulkan at 1× completed 28,400 frames plus 6,200 in the new process. The only blocking EE translation occurred at frame zero (2.0 seconds). The copied card stayed byte-identical after loading.
-- Close traffic on C1 exposed a chase camera blackout. The rival's cutout pass projected vertices beyond its 16-bit depth range. The workaround rejects those triangles in this pass while preserving the strip. To compare the original behavior set `PS2_TXR3_CAMERA_GUARD=0` for one run.
+- Close traffic on C1 exposed a chase camera blackout. The rival's cutout pass projected vertices beyond its 16-bit depth range. Up to v1.0.3 a workaround rejected those triangles in this pass while preserving the strip. It is off since v1.0.4, because the kick-delay patch removed the cause. To compare, set `PS2_TXR3_CAMERA_GUARD=1` for one run.
 - Run `python scripts/Check-Camera.py "<profile>/frames"` on the standalone English battle captures. Without the fix, frames 15395, 15400 and 15410 failed. Replaying the same approach on Vulkan passed all 12 samples at 1× and 2×. An additional 80 consecutive frames at 1× passed. Check the rival, signs and road visually as well. A passing dark-pixel test alone cannot establish that the scene is correct.
 - Check traffic on more routes, wins, unlocks and all three cities before release.
 
@@ -537,3 +537,5 @@ The folder of the patched sources is named after the archive and all patches, `b
 [RetroAchievements sign-in and race startup](docs/retroachievements.md)
 
 The button layouts of controllers that SDL does not know come from the community's [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) at commit `70f82c2cf9390c3f0add552eb36b60d360c4f91d`, unchanged, under the [zlib licence](third_party/gamecontrollerdb/LICENSE).
+
+The patch that hands over the vector unit's drawing data one instruction later (`kick-delay`) is by ripsnort, from [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp) commit `ae0af58a`, with the follow-up `97be0401` by exoteric33 where it applies, both under the MIT licence. It was fitted to the pinned backend for Kaido Battle 2 and adjusted here to a neighbouring patch.

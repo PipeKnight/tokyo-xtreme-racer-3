@@ -267,7 +267,7 @@ def launch(args, disc, backend, identity, slot):
         env.setdefault("PS2_VU_LIVE_JOBS", "2")
     elif args.VSync != "auto":
         env["PS2_PRESENT_MODE"] = "fifo" if args.VSync == "on" else "immediate"
-    env["PS2_TXR3_CAMERA_GUARD"] = os.environ.get("PS2_TXR3_CAMERA_GUARD", "1")
+    env["PS2_TXR3_CAMERA_GUARD"] = os.environ.get("PS2_TXR3_CAMERA_GUARD", "0")
     env.update(TEMP=str(temp), TMP=str(temp), PS2_EE_LIVE=str(cache / "ee"),
                PS2_VU_LIVE=str(cache / "vu"), PS2_VU_CXX=str(compiler),
                PS2_EE_CXX=str(compiler), PS2_EE_LIVE_REPEATED_INTERPRET="1")
