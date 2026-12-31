@@ -1,6 +1,6 @@
 ### Changes since v1.0.3
 
-**Distant street lamps have their glow again.** Far away they had only a tiny dot or nothing. The game looked for the smaller versions of the glow in the wrong place. A player reported it with pictures from three cities. Thank you!
+**Distant street lamps have their glow again.** In Tokyo the far ones had only a tiny dot or nothing, in Nagoya and Osaka they were clouds of yellow specks. Distant gantries are open lattices again instead of solid beams. The game looked for the smaller versions of these textures in the wrong place. A player reported it with pictures from three cities. Thank you!
 
 **Buildings are lit correctly, and torn shapes and flashes have lost their cause.** The light on some building fronts was wrong. The drawing data left the PS2's vector unit one step too early. Earlier versions hid the results with four workarounds: black pictures in the chase view next to a rival, bright seams, and green or purple flashes in a wide picture. They are out or off now.
 
