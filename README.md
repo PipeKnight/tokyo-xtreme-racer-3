@@ -4,6 +4,22 @@
 
 Prepare a native runner from your own PlayStation 2 disc with [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/157e1781de61c1b338986a8f6350024838c048f1). The launcher, patches and tests build on the R: Racing Evolution and WRC projects. Keep the game, generated code, cache, logs and memory cards in ignored local storage.
 
+## Changes in v1.0.5
+
+**No more compiling while you drive.** The game moves its graphics work through many small programs. Until now many of them were compiled only when the game first needed them, often in the middle of a race. Setup now finds them on your disc and compiles them beforehand, 264 on the American disc used for the tests. That takes a few minutes more. If setup cannot prepare every program, it says so and goes on, and the game compiles the rest while you play.
+
+**A failed preparation no longer holds up every start.** If the step that plays the start of the game unseen failed or was interrupted, the game tried it again before every start, for up to 20 minutes. Now it starts at once and compiles the rest while you play. Running the setup again repeats the step. Starts from RecompLauncher were not affected.
+
+**A clearer picture at every resolution.** The game draws two kinds of pictures in turn, and every second one sits half a line lower. The window laid them on top of each other at the same height, so edges and letters were double, even at 6x. What moved was visible twice. Now each picture sits where it belongs, and only what stands still is mixed.
+
+**Auto keeps its higher resolution through the first minutes.** While programs are being compiled, the game is slow for another reason than the graphics card. **Auto (2x to 1x)** took that for a slow card, went down to 1x and stayed there until you closed the game. Such moments no longer count.
+
+**The log says what a slow second was spent on.** If the game still stutters, please send the log from the `logs` folder. It names the disc, the graphics card, the compiler or the processor for each slow second.
+
+**Not tried: the Japanese editions.** I do not have them, so the new setup step and the picture were tested with the American disc.
+
+Setup builds the game once more after this update, so keep the disc image at hand. Your memory card, keys and settings stay.
+
 ## Changes in v1.0.4
 
 **Distant street lamps have their glow again.** In Tokyo the far ones had only a tiny dot or nothing, in Nagoya and Osaka they were clouds of yellow specks. Distant gantries are open lattices again instead of solid beams. The game looked for the smaller versions of these textures in the wrong place. A player reported it with pictures from three cities. Thank you!
