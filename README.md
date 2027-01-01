@@ -1,10 +1,12 @@
 # Tokyo Xtreme Racer 3
 
-**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/download/v1.0.2/TXR3Recomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/download/v1.0.2/TXR3Recomp-v1.0.2-Windows-x64.zip) · [v1.0.2 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/tag/v1.0.2)
+**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/download/v1.0.5/TXR3Recomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/download/v1.0.5/TXR3Recomp-v1.0.5-Windows-x64.zip) · [v1.0.5 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/tag/v1.0.5)
 
 Prepare a native runner from your own PlayStation 2 disc with [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/157e1781de61c1b338986a8f6350024838c048f1). The launcher, patches and tests build on the R: Racing Evolution and WRC projects. Keep the game, generated code, cache, logs and memory cards in ignored local storage.
 
 ## Changes in v1.0.5
+
+[Release files](https://github.com/PipeKnight/tokyo-xtreme-racer-3/releases/tag/v1.0.5)
 
 **No more compiling while you drive.** The game moves its graphics work through many small programs. Until now many of them were compiled only when the game first needed them, often in the middle of a race. Setup now finds them on your disc and compiles them beforehand, 264 on the American disc used for the tests. That takes a few minutes more. If setup cannot prepare every program, it says so and goes on, and the game compiles the rest while you play.
 
@@ -570,6 +572,28 @@ Checked with the finished files and the American disc `SLUS-20831`, on Linux wit
 - [x] The finished EXE, marked as a file from a browser, on Windows on GitHub with a made-up disc, with `--prepare` and by double-click: the setup installs its tools. It ended before the compiler, because the site of one tool (BusyBox) does not serve GitHub's machine.
 - [x] The files on the public page: all are the checked ones. The AppImage from there did the whole setup into an empty folder and started twice.
 - [ ] Battles in Nagoya and Osaka.
+- [ ] The whole setup and the game on a real Windows PC, a Steam Deck and a Mac.
+- [ ] AMD and Intel graphics cards, real controllers and wheels.
+
+### Release v1.0.5
+
+Published on 1 January 2027 from `a6ea6b3`, built in [run 53144937309](https://github.com/PipeKnight/tokyo-xtreme-racer-3/actions/runs/53144937309). The commits after it are not part of this version.
+
+Checked with the finished files and the American disc `SLUS-20831`, on Linux with an NVIDIA card (RTX 4000 SFF Ada):
+
+- [x] Checksums, and the contents of the Linux and macOS packages and of the EXE against the commit.
+- [x] Setup from an empty folder: 264 vector programs, no place left out. The update from the public v1.0.4: memory card and keys stayed as they were, and two starts after it.
+- [x] The recorded race and a restart with the saved card: all 692 compared pictures and the whole sound are identical to v1.0.4.
+- [x] Pictures of the real window at 4x and 6x, on the result page of a battle, without and with the new picture: the double edges of letters and lines are gone.
+- [x] The sound of another scripted drive, twice with each version on the graphics card: all four are the same byte for byte.
+- [x] The same race with only the new search for graphics programs: nothing was left to compile on the way.
+- [x] Auto, in TOCA Race Driver 3 with the same change: from a cold start it stayed at 2x until the compiling was over, where the old version went down to 1x at once.
+- [x] All 34 choices of the launcher settings on the graphics card, a quick save from v1.0.4, the preparation of the graphics card, and a second start while the game runs: it is refused, and the first game goes on.
+- [x] F1 with real keys, the controller and wheel tests, and closing the game while it compiles: gone after 0.6 seconds on the graphics card, all compilers ended.
+- [x] The finished EXE under Wine: its version, its disc check with the right disc and a wrong one, and the begin of the setup. A stand-in took the place of the game.
+- [ ] The Japanese discs `SLPM-65308` and `SLPM-74204` with the new setup step and the new picture.
+- [ ] The speed of the clearer picture on a weak graphics card.
+- [ ] Why the sound of that drive once differed between the two versions with processor drawing on a very busy computer.
 - [ ] The whole setup and the game on a real Windows PC, a Steam Deck and a Mac.
 - [ ] AMD and Intel graphics cards, real controllers and wheels.
 
